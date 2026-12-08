@@ -11,7 +11,8 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+// The Android app (Capacitor) ships every file locally, so it skips the offline service worker.
+if (import.meta.env.PROD && "serviceWorker" in navigator && !("Capacitor" in window)) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => null);
   });

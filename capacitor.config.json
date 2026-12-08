@@ -1,0 +1,8 @@
+{
+  "appId": "com.hz.wordatlas",
+  "appName": "词光",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#F3ECDF"
+  }
+}
