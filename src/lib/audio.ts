@@ -1,4 +1,15 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { duck } from "./sound";
+
+/**
+ * In the Android app the WebView has no speechSynthesis, so text without a recording
+ * (IELTS examples, collocations) is read by voices bundled in the APK (offline, US and UK).
+ */
+const AtlasVoice = registerPlugin<{
+  speak(o: { text: string; accent: "uk" | "us"; rate: number }): Promise<{ engine: string }>;
+  stop(): Promise<void>;
+}>("AtlasVoice");
+const native = Capacitor.isNativePlatform();
 
 let current: HTMLAudioElement | null = null;
 let token = 0;
@@ -7,7 +18,8 @@ export function stopAudio() {
   token++;
   current?.pause();
   current = null;
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (native) AtlasVoice.stop().catch(() => null);
+  else if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
 /** Play a recording, falling back to the device voice. Resolves when playback ends. */
@@ -37,6 +49,14 @@ async function speak(url: string | null | undefined, text: string, accent: "uk" 
     } catch {
       if (mine !== token) return "stopped" as const;
       current = null;
+    }
+  }
+  if (native) {
+    try {
+      await AtlasVoice.speak({ text, accent, rate });
+      return "device" as const;
+    } catch {
+      return "unsupported" as const;
     }
   }
   if (!("speechSynthesis" in window)) return "unsupported" as const;

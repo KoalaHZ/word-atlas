@@ -1122,13 +1122,23 @@ code {
   gap: 8px;
 }
 .collocations li {
-  padding: 10px 14px;
+  padding: 10px 10px 10px 14px;
   border-radius: 12px;
   background: var(--card-2);
   border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.collocations .col-text {
+  flex: 1;
+  min-width: 0;
   display: grid;
 }
-.collocations span {
+.collocations .col-speak {
+  flex: none;
+}
+.collocations .col-text > span {
   font: 500 16px/1.35 var(--serif);
   font-variation-settings: "opsz" 18;
 }

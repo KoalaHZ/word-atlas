@@ -1,0 +1,218 @@
+package com.hz.wordatlas;
+
+import android.content.Context;
+import android.content.res.AssetManager;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import com.k2fsa.sherpa.onnx.GeneratedAudio;
+import com.k2fsa.sherpa.onnx.OfflineTts;
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Offline read-aloud bundled in the APK (sherpa-onnx with Piper voices: en_US lessac,
+ * en_GB alba), used for every text that has no recording (IELTS examples, collocations),
+ * because Android's WebView has no speechSynthesis. Models are in assets/models (fetched at
+ * build time by scripts/fetch-voices.sh); espeak-ng-data is copied to app storage on first use.
+ */
+public class PiperTts {
+
+    private static final String MODELS = "models";
+    private static final String ESPEAK_VERSION = "espeak-1";
+
+    private final Context ctx;
+    private final AssetManager assets;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService player = Executors.newSingleThreadExecutor();
+    private final Map<String, OfflineTts> voices = new HashMap<>();
+    private final Map<String, GeneratedAudio> cache = new LinkedHashMap<String, GeneratedAudio>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, GeneratedAudio> e) {
+            return size() > 80;
+        }
+    };
+    private volatile AudioTrack track;
+    private volatile int generation;
+
+    public PiperTts(Context ctx) {
+        this.ctx = ctx.getApplicationContext();
+        this.assets = this.ctx.getAssets();
+    }
+
+    public boolean available() {
+        try {
+            String[] us = assets.list(MODELS + "/tts-us");
+            return us != null && us.length > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Load both voices in the background so the first word plays quickly. */
+    public void warmUp() {
+        worker.execute(() -> {
+            try {
+                voice("us");
+                voice("uk");
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private String espeakDir() throws Exception {
+        File dir = new File(ctx.getFilesDir(), "espeak-ng-data");
+        File marker = new File(ctx.getFilesDir(), ESPEAK_VERSION);
+        if (!marker.exists()) {
+            copyAssetDir(MODELS + "/espeak-ng-data", dir);
+            if (!marker.createNewFile() && !marker.exists()) throw new IllegalStateException("cannot write marker");
+        }
+        return dir.getAbsolutePath();
+    }
+
+    private void copyAssetDir(String from, File to) throws Exception {
+        String[] children = assets.list(from);
+        if (children == null || children.length == 0) {
+            File parent = to.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IllegalStateException("mkdir " + parent);
+            try (InputStream in = assets.open(from); OutputStream out = new FileOutputStream(to)) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            return;
+        }
+        if (!to.exists() && !to.mkdirs()) throw new IllegalStateException("mkdir " + to);
+        for (String c : children) copyAssetDir(from + "/" + c, new File(to, c));
+    }
+
+    private synchronized OfflineTts voice(String accent) throws Exception {
+        String key = "us".equals(accent) ? "tts-us" : "tts-gb";
+        OfflineTts tts = voices.get(key);
+        if (tts != null) return tts;
+        String dir = MODELS + "/" + key;
+        String onnx = null;
+        String[] files = assets.list(dir);
+        if (files != null) for (String f : files) if (f.endsWith(".onnx")) onnx = dir + "/" + f;
+        if (onnx == null) throw new IllegalStateException("no voice model in " + dir);
+        OfflineTtsVitsModelConfig vits = new OfflineTtsVitsModelConfig();
+        vits.setModel(onnx);
+        vits.setTokens(dir + "/tokens.txt");
+        vits.setDataDir(espeakDir());
+        OfflineTtsModelConfig model = new OfflineTtsModelConfig();
+        model.setVits(vits);
+        model.setNumThreads(4);
+        model.setDebug(false);
+        OfflineTtsConfig config = new OfflineTtsConfig();
+        config.setModel(model);
+        config.setMaxNumSentences(2);
+        tts = new OfflineTts(assets, config);
+        voices.put(key, tts);
+        return tts;
+    }
+
+    public interface Done {
+        void finished(boolean ok);
+    }
+
+    /** Speak text in the given accent ("us" or "uk"); a newer call cancels an older one. */
+    public void speak(String text, float rate, String accent, Done done) {
+        final int mine = ++generation;
+        stop(false);
+        worker.execute(() -> {
+            try {
+                String key = accent + "|" + rate + "|" + text;
+                GeneratedAudio a;
+                synchronized (cache) {
+                    a = cache.get(key);
+                }
+                if (a == null) {
+                    float speed = Math.max(0.5f, Math.min(1.6f, rate));
+                    a = voice(accent).generate(text, 0, speed);
+                    synchronized (cache) {
+                        cache.put(key, a);
+                    }
+                }
+                if (mine != generation) {
+                    done.finished(true);
+                    return;
+                }
+                play(a.getSamples(), a.getSampleRate(), mine, done);
+            } catch (Throwable t) {
+                done.finished(false);
+            }
+        });
+    }
+
+    private void play(float[] samples, int rate, int mine, Done done) {
+        player.execute(() -> {
+            if (mine != generation) {
+                done.finished(true);
+                return;
+            }
+            AudioTrack t = null;
+            try {
+                t = new AudioTrack.Builder()
+                    .setAudioAttributes(
+                        new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                            .setSampleRate(rate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(Math.max(4, samples.length * 4))
+                    .build();
+                t.write(samples, 0, samples.length, AudioTrack.WRITE_BLOCKING);
+                track = t;
+                t.play();
+                long deadline = System.currentTimeMillis() + (long) (samples.length * 1000.0 / rate) + 1500;
+                while (track == t && t.getPlaybackHeadPosition() < samples.length && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(25);
+                }
+                done.finished(true);
+            } catch (Throwable e) {
+                done.finished(false);
+            } finally {
+                if (t != null) {
+                    try {
+                        t.stop();
+                    } catch (Throwable ignored) {}
+                    t.release();
+                }
+                if (track == t) track = null;
+            }
+        });
+    }
+
+    public void stop() {
+        stop(true);
+    }
+
+    private void stop(boolean bump) {
+        if (bump) generation++;
+        AudioTrack t = track;
+        track = null;
+        if (t != null) {
+            try {
+                t.pause();
+                t.flush();
+            } catch (Throwable ignored) {}
+        }
+    }
+}

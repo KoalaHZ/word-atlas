@@ -49,6 +49,9 @@ jobs:
       - name: Copy web app into Android project
         run: npx cap sync android
 
+      - name: Download bundled offline voices
+        run: bash scripts/fetch-voices.sh
+
       - name: Build signed APK
         working-directory: android
         run: |

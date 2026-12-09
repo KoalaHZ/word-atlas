@@ -141,8 +141,11 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
                 const { en, zh } = splitPair(c);
                 return (
                   <li key={c}>
-                    <span lang="en">{en}</span>
-                    {zh && <small>{zh}</small>}
+                    <span className="col-text">
+                      <span lang="en">{en}</span>
+                      {zh && <small>{zh}</small>}
+                    </span>
+                    <Speak url={null} text={en} accent={accent} size="sm" className="col-speak" />
                   </li>
                 );
               })}

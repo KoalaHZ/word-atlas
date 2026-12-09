@@ -99,3 +99,7 @@ app/src/main/assets/public
 app/src/main/assets/capacitor.config.json
 app/src/main/assets/capacitor.plugins.json
 app/src/main/res/xml/config.xml
+
+# Bundled offline voices: downloaded at build time by scripts/fetch-voices.sh
+app/libs/sherpa-onnx.aar
+app/src/main/assets/models/
