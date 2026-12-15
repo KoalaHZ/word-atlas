@@ -59,11 +59,19 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           test -s app/build/outputs/apk/release/app-release-unsigned.apk
 
+      - name: Verify upgrade from word-atlas-1.0.2.apk on Android 16
+        if: github.event_name != 'pull_request'
+        run: |
+          sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
+          bash scripts/upgrade/check.sh
+
       - name: Save unsigned build for review
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: word-atlas-unsigned-${{ github.run_number }}
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 3
+          compression-level: 0
           if-no-files-found: error
