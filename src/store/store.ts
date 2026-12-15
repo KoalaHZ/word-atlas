@@ -1,3 +1,4 @@
+import { replaceLocal } from "../lib/replaceLocal";
 import { useSyncExternalStore } from "react";
 import type { Accent } from "../atlas/types";
 import type { CardState, Grade } from "./srs";
@@ -295,7 +296,7 @@ function markDirty() {
   dirty = true;
 }
 
-export function importBackup(text: string): { ok: true; cards: number } | { ok: false; error: string } {
+export function importBackup(text: string, confirmReplace?: (summary: string) => boolean): { ok: true; cards: number } | { ok: false; error: string } {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -308,15 +309,48 @@ export function importBackup(text: string): { ok: true; cards: number } | { ok: 
   if (data.progress.datasetId !== id) return { ok: false, error: "备份来自另一个词库，请先切换到对应词库。" };
   // Reject an unsupported inner version instead of letting sanitizeProgress empty it and overwrite real cards.
   if (data.progress.version !== 2) return { ok: false, error: "备份的数据版本不受支持，未做改动。" };
-  const progress = sanitizeProgress({ ...data.progress, session: null }, id);
-  state = { ...state, progress, settings: { ...sanitizeSettings(data.settings), onboarded: true } };
-  emit();
-  markDirty();
+  const v = data.progress;
+  const bad = { ok: false as const, error: "文件不完整或含无效记录，未覆盖原进度。" };
+  if (!isObj(v.cards) || !isObj(v.days) || !isObj(data.settings) ||
+      !Array.isArray(v.bookmarks) || !Array.isArray(v.mistakes) || !Array.isArray(v.typing) ||
+      Object.keys(v.cards).some(k => !k || ["__proto__", "constructor", "prototype"].includes(k))) return bad;
+  const progress = sanitizeProgress({ ...v, session: null }, id);
+  const count = Object.keys(progress.cards).length;
+  if (count !== Object.keys(v.cards).length || Object.keys(progress.days).length !== Object.keys(v.days).length ||
+      progress.bookmarks.length !== v.bookmarks.length || progress.typing.length !== v.typing.length ||
+      progress.mistakes.length !== v.mistakes.length) return bad;
+  if (!count && !progress.bookmarks.length && !progress.typing.length && !progress.mistakes.length && !Object.keys(progress.days).length)
+    return { ok: false, error: "备份中没有学习记录。" };
+  const settings = { ...sanitizeSettings(data.settings), dataset: state.settings.dataset, onboarded: true };
+  if (loadedId !== id) return { ok: false, error: "请等词库加载完成后再恢复。" };
+  if (confirmReplace && !confirmReplace("替换本机进度？学习卡 " + Object.keys(state.progress.cards).length +
+      " → " + count + "，收藏 " + state.progress.bookmarks.length + " → " + progress.bookmarks.length +
+      "。当前练习将结束，保留一次撤销。")) return { ok: false, error: "已取消" };
   flush();
-  return { ok: true, cards: Object.keys(progress.cards).length };
+  if (dirty) return { ok: false, error: "本机保存失败，请先导出当前记录。" };
+  try {
+    replaceLocal([progressKey(id), SETTINGS_KEY], [JSON.stringify(progress), JSON.stringify(settings)], progressKey(id) + ":undo");
+  } catch { return { ok: false, error: "恢复未完成，请检查存储空间。原进度仍在内存中。" }; }
+  state = { progress, settings, saveError: false };
+  emit();
+  return { ok: true, cards: count };
+}
+
+export function undoImport() {
+  const id = state.progress.datasetId;
+  const key = progressKey(id);
+  const snapshot = key + ":undo";
+  const values: unknown = JSON.parse(localStorage.getItem(snapshot) ?? "null");
+  if (!Array.isArray(values) || values.length !== 2 || !values.every(v => v === null || typeof v === "string"))
+    throw Error("没有可撤销的导入");
+  flush();
+  if (dirty) throw Error("存储空间不足");
+  replaceLocal([key, SETTINGS_KEY], values, snapshot);
+  localStorage.removeItem(snapshot);
 }
 
 export function resetProgress() {
+  localStorage.removeItem(progressKey(state.progress.datasetId) + ":undo");
   state = { ...state, progress: emptyProgress(state.progress.datasetId) };
   emit();
   markDirty();

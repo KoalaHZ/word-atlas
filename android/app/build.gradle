@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId "com.hz.wordatlas"
         minSdkVersion rootProject.ext.minSdkVersion
-        // Each GitHub Actions build gets a higher number, so a new APK installs over the old one.
+        // An upgrade also requires a trusted signing certificate or supported rotation.
         versionCode((System.getenv("APP_VERSION_CODE") ?: "1").toInteger())
         versionName(System.getenv("APP_VERSION_NAME") ?: "1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -29,18 +29,9 @@ android {
     androidResources {
         noCompress 'onnx'
     }
-    // Fixed signing key: every build is signed the same way, so updates keep your learning progress.
-    signingConfigs {
-        release {
-            storeFile file("word-atlas.keystore")
-            storePassword "wordatlas-hz"
-            keyAlias "wordatlas"
-            keyPassword "wordatlas-hz"
-        }
-    }
+    // Sign only the finished, verified APK on a trusted machine.
     buildTypes {
         release {
-            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

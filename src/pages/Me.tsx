@@ -1,10 +1,14 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Download, RotateCcw, Upload } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useAtlas } from "../atlas/context";
 import { isMastered } from "../store/srs";
-import { dayKey, exportBackup, importBackup, resetProgress, store, useStore, type Settings } from "../store/store";
+import { dayKey, exportBackup, importBackup, undoImport, resetProgress, store, useStore, type Settings } from "../store/store";
 import { toast } from "../ui/Toast";
 import { streakOf } from "./Today";
+
+const files = registerPlugin<{ save(o: { text: string }): Promise<void>; open(): Promise<{ text: string }> }>("LocalBackup");
+const android = Capacitor.getPlatform() === "android";
 
 export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   const atlas = useAtlas();
@@ -33,7 +37,14 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   }, [progress]);
 
   const set = (patch: Partial<Settings>) => store.settings(patch);
-  const download = () => {
+  const download = async () => {
+    if (android) {
+      try {
+        await files.save({ text: exportBackup() });
+        toast("已导出，请妥善保管备份", "ok");
+      } catch { toast("已取消或未能保存", "warn"); }
+      return;
+    }
     const blob = new Blob([exportBackup()], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -41,9 +52,12 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  const restore = async (f: File) => {
-    if (f.size > 30 * 1024 * 1024) return toast("文件太大，不像是学习备份。", "warn");
-    const r = importBackup(await f.text());
+  const restore = async (f?: File) => {
+    if (f && f.size > 12 * 1024 * 1024) return toast("文件超过 12 MB", "warn");
+    let raw: string;
+    try { raw = f ? await f.text() : (await files.open()).text; }
+    catch { toast("已取消或无法读取文件", "warn"); return; }
+    const r = importBackup(raw, s => window.confirm(s));
     toast(r.ok ? `已恢复 ${r.cards} 个词的记忆` : r.error, r.ok ? "ok" : "warn");
   };
   const maxF = Math.max(1, ...stats.forecast);
@@ -181,15 +195,19 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
 
         <section className="panel">
           <h3 className="eyebrow">数据</h3>
-          <p className="muted">进度只存在这台设备的浏览器里：没有账号，没有服务器。换设备时，导出备份再导入即可。</p>
+          <p className="muted">学习进度保存在本机。备份包含已完成的记录、收藏与设置，不含未完成的练习场次。请保存在私人位置。</p>
           {saveError && <p className="warn-text">浏览器拒绝保存（可能是隐私模式或空间已满）。请尽快导出备份。</p>}
           <div className="data-actions">
             <button className="btn btn-ghost" onClick={download}>
               <Download size={18} /> 导出备份
             </button>
-            <button className="btn btn-ghost" onClick={() => file.current?.click()}>
+            <button className="btn btn-ghost" onClick={() => android ? void restore() : file.current?.click()}>
               <Upload size={18} /> 导入备份
             </button>
+            <button className="btn btn-ghost" onClick={() => {
+              if (!confirm("撤销最近一次导入？之后的学习更改会被替换。")) return;
+              try { undoImport(); location.reload(); } catch { toast("无法撤销，请检查是否有还原点及可用空间。", "warn"); }
+            }}>撤销导入</button>
             <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && restore(e.target.files[0]).finally(() => (e.target.value = ""))} />
             <button
               className="btn btn-ghost btn-danger"

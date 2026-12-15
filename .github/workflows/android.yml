@@ -1,24 +1,19 @@
-name: Build Android APK
-
-# Runs on every push to main (except doc-only changes), or by hand from the Actions tab.
+name: Android verification
 on:
   push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
+    branches: ['codex/android-safety-backup-1215']
   workflow_dispatch:
-
+  pull_request:
+    branches: [main]
 permissions:
-  contents: write # needed to publish the APK as a GitHub Release
-
+  contents: read
 concurrency:
-  group: android-apk
+  group: android-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   apk:
-    name: Build and publish APK
+    name: Build unsigned APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -27,6 +22,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -43,6 +40,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - run: npm test
+
       - name: Build web app
         run: npm run build
 
@@ -52,31 +51,19 @@ jobs:
       - name: Download bundled offline voices
         run: bash scripts/fetch-voices.sh
 
-      - name: Build signed APK
+      - name: Reject signing material and build unsigned
         working-directory: android
         run: |
+          if git ls-files | grep -Ei '\.(keystore|jks|p12|pk8)$'; then exit 1; fi
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
 
-      - name: Rename APK
-        run: |
-          mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/word-atlas-${APP_VERSION_NAME}.apk"
-          ls -lh out
-
-      - name: Publish as GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "apk-${APP_VERSION_NAME}" "out/word-atlas-${APP_VERSION_NAME}.apk" \
-            --title "词光 Android ${APP_VERSION_NAME}" \
-            --notes "自动构建，来自提交 ${GITHUB_SHA::7}。在手机上点下面的 .apk 下载安装，会直接覆盖旧版本，学习进度保留。" \
-            --target "$GITHUB_SHA" --latest
-
-      - name: Keep only the 3 newest APK releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release list --limit 100 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("apk-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' \
-          | while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
+      - name: Save unsigned build for review
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: word-atlas-unsigned-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 3
+          if-no-files-found: error
