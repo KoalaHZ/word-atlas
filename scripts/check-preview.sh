@@ -26,10 +26,16 @@ PY
 mkdir -p classes avds
 export ANDROID_AVD_HOME="$work/avds" ANDROID_SERIAL=emulator-5554
 printf 'no\n' | avdmanager create avd -n listen -k 'system-images;android-36;google_apis;x86_64' --force
-emulator -avd listen -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -no-metrics -partition-size 7168 >emulator.log 2>&1 &
+emulator -avd listen -memory 4096 -cores 2 -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -no-metrics -partition-size 7168 >emulator.log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -f "$work/listen.p12"' EXIT
-trap 'tail -10 emulator.log; adb logcat -d -s AndroidRuntime:E Capacitor/Console:E | tail -22' ERR
+diagnose() {
+    tail -10 emulator.log || true
+    adb logcat -b crash -d | tail -70 || true
+    adb logcat -d -s AndroidRuntime:E Capacitor/Console:E lmkd:I ActivityManager:I | tail -40 || true
+    adb shell dumpsys activity exit-info "$app" | head -36 || true
+}
+trap diagnose ERR
 jar="$ANDROID_HOME/platforms/android-36/android.jar"
 javac --release 11 -classpath "$jar" -d classes "$root/scripts/CheckListen.java"
 d8 --lib "$jar" --min-api 26 --output . classes/test/listen/*.class

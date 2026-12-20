@@ -15,7 +15,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import android.util.LruCache;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,10 +41,11 @@ public class PiperTts {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService player = Executors.newSingleThreadExecutor();
     private final Map<String, OfflineTts> voices = new HashMap<>();
-    private final Map<String, GeneratedAudio> cache = new LinkedHashMap<String, GeneratedAudio>(64, 0.75f, true) {
+    // Bound PCM by bytes even when the learner plays many long example sentences.
+    private final LruCache<String, GeneratedAudio> cache = new LruCache<String, GeneratedAudio>(8 * 1024 * 1024) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, GeneratedAudio> e) {
-            return size() > 80;
+        protected int sizeOf(String key, GeneratedAudio value) {
+            return value.getSamples().length * Float.BYTES;
         }
     };
     private volatile AudioTrack track;
@@ -64,11 +65,10 @@ public class PiperTts {
         }
     }
 
-    /** Load both voices in the background so the first word plays quickly. */
+    /** Preload only the default voice. Load the other accent on demand. */
     public void warmUp() {
         worker.execute(() -> {
             try {
-                voice("us");
                 voice("uk");
             } catch (Throwable ignored) {}
         });
@@ -115,7 +115,7 @@ public class PiperTts {
         vits.setDataDir(espeakDir());
         OfflineTtsModelConfig model = new OfflineTtsModelConfig();
         model.setVits(vits);
-        model.setNumThreads(4);
+        model.setNumThreads(2);
         model.setDebug(false);
         OfflineTtsConfig config = new OfflineTtsConfig();
         config.setModel(model);
@@ -135,17 +135,16 @@ public class PiperTts {
         stop(false);
         worker.execute(() -> {
             try {
-                String key = accent + "|" + rate + "|" + text;
-                GeneratedAudio a;
-                synchronized (cache) {
-                    a = cache.get(key);
+                if (mine != generation) {
+                    done.finished(true);
+                    return;
                 }
+                String key = accent + "|" + rate + "|" + text;
+                GeneratedAudio a = cache.get(key);
                 if (a == null) {
                     float speed = Math.max(0.5f, Math.min(1.6f, rate));
                     a = voice(accent).generate(text, 0, speed);
-                    synchronized (cache) {
-                        cache.put(key, a);
-                    }
+                    cache.put(key, a);
                 }
                 if (mine != generation) {
                     done.finished(true);

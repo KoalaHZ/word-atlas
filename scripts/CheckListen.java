@@ -59,6 +59,12 @@ public class CheckListen extends Instrumentation {
             until(a,"document.querySelector('.wa-dock').innerText.includes('词组 · 2/3')");
             js(a,"document.querySelector('.wa-transport .solid').click()");
             Thread.sleep(600);
+            // Exercise the actual group button too, including a second synthesis.
+            js(a,"document.querySelector('.fo-phrases .fo-heading button').click()");
+            until(a,"document.querySelector('.wa-dock').innerText.includes('搭配 · 2/4')");
+            until(a,"document.querySelector('.wa-dock').innerText.includes('搭配 · 3/4')");
+            js(a,"document.querySelector('.wa-transport .solid').click()");
+            Thread.sleep(600);
             if(getTargetContext().checkSelfPermission("android.permission.RECORD_AUDIO")==0)throw new Exception("Unexpected mic permission");
             status.putString("result","LISTEN_OK");
             finish(Activity.RESULT_OK,status);
