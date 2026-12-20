@@ -272,36 +272,3 @@
   margin-left: 10px;
   font-variant-numeric: tabular-nums;
 }
-.wa-session .wa-modes {
-  margin-bottom: 4px;
-  padding: 3px;
-}
-.wa-session .wa-modes button {
-  min-height: 38px;
-}
-.wa-dock {
-  text-align: center;
-}
-.wa-dock p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--sage-ink);
-}
-.wa-dock p[role="alert"] {
-  color: var(--terra-ink);
-}
-.wa-dock p[role="status"] {
-  min-height: 20px;
-}
-.wa-dock .wa-transport {
-  justify-content: center;
-  gap: clamp(20px, 12vw, 58px);
-  margin-top: 4px;
-}
-.wa-transport button.solid {
-  border-radius: 32px;
-  width: 72px;
-  background: var(--ink);
-  color: var(--paper);
-}

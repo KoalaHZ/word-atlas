@@ -14,7 +14,7 @@ export function Settings({ close }: { close: () => void }) {
         <select value={Number(s[k])} onChange={(ev) => configure({ [k]: Number(ev.target.value) })}>
           {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
             <option key={n} value={n}>
-              {!n ? "关闭" : n + (k === "limit" ? " 组" : " 遍")}
+              {!n ? "关闭" : k === "limit" && n === 10 ? "全部" : n + (k === "limit" ? " 组" : " 遍")}
             </option>
           ))}
         </select>
@@ -39,7 +39,7 @@ export function Settings({ close }: { close: () => void }) {
       </label>
       {count("words", "单词播放")}
       {count("reads", "单词跟读")}
-      {count("limit", "每词搭配", 0, 5)}
+      {count("limit", "连播搭配数", 0, 10)}
       {count("phrases", "词组播放")}
       {count("echoes", "词组跟读", 0)}
       {count("examples", "日常例句播放", 0)}

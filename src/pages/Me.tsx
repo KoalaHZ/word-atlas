@@ -1,6 +1,8 @@
+import {Settings as StudySettings} from "../study/Settings";
+import {Sheet} from "../ui/Sheet";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Download, RotateCcw, Upload } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import { isMastered } from "../store/srs";
 import { dayKey, exportBackup, importBackup, undoImport, resetProgress, store, useStore, type Settings } from "../store/store";
@@ -12,6 +14,7 @@ const android = Capacitor.getPlatform() === "android";
 
 export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   const atlas = useAtlas();
+  const [options,showOptions]=useState(false);
   const progress = useStore((s) => s.progress);
   const settings = useStore((s) => s.settings);
   const saveError = useStore((s) => s.saveError);
@@ -123,6 +126,8 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
 
         <section className="panel settings">
           <h3 className="eyebrow">学习设置</h3>
+          <button className="btn btn-primary" onClick={()=>showOptions(true)}>听读设置</button>
+          {options&&<Sheet open onClose={()=>showOptions(false)} label="听读设置"><div className="wa"><StudySettings close={()=>showOptions(false)}/></div></Sheet>}
           <Field label="每日新词" hint="复习不设上限，算法只安排快要遗忘的词。">
             <div className="segmented">
               {[5, 10, 15, 20, 30].map((n) => (

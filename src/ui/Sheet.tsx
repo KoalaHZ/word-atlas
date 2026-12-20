@@ -21,7 +21,10 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
+    const wasLocked=document.documentElement.classList.contains("is-locked");
     const onKey = (e: KeyboardEvent) => {
+      const panels=document.querySelectorAll(".sheet-root .sheet");
+      if (panels[panels.length-1]!==panel.current)return;
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
@@ -45,7 +48,7 @@ export function Sheet({
     requestAnimationFrame(() => panel.current?.focus({ preventScroll: true }));
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.documentElement.classList.remove("is-locked");
+      if(!wasLocked)document.documentElement.classList.remove("is-locked");
       prev?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);

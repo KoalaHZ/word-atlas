@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Headphones, Mic, Pause, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, useMemo } from "react";
+import { ArrowLeft, BookOpen, Bookmark, BookmarkCheck, ChevronRight, Headphones, Mic, SlidersHorizontal } from "lucide-react";
+import { Sheet } from "../ui/Sheet";
 import { useAtlas, useEntry } from "../atlas/context";
 import { go } from "../lib/router";
 import { AtlasVoice, play, stopAudio } from "../lib/audio";
 import { setAmbience } from "../lib/sound";
-import { useStore } from "../store/store";
+import { toggleBookmark, useStore } from "../store/store";
 import { shuffle } from "../lib/text";
 import { configure, Settings } from "./Settings";
 import { Library, mark } from "./library";
@@ -25,8 +26,15 @@ export function Study({ id, line }: { id?: string; line?: string }) {
   const s = useStore((x) => x.settings);
   const prefs = s.study;
   const p = useStore((x) => x.progress);
-  const [tab, setTab] = useState<"home" | "library" | "practice">(id && a.byId.has(id) ? "practice" : "home");
+  const [tab, setTab] = useState<"home" | "library" | "practice">(
+    id && a.byId.has(id) ? "practice" : line === "practice:library" ? "library" : "home",
+  );
   const [options, settings] = useState(false);
+  const [scrolled, scrollTitle] = useState(false);
+  const [auto, autoStart] = useState(false);
+  const [positionKey, remember] = useState("");
+  const progressKey = "word-atlas:cue:" + a.id;
+  const playMode = prefs.mode === "repeat" ? "repeat" : "listen";
   const resumeKey = "word-atlas:listen:" + a.id;
   const [last, setLast] = useState<List | undefined>(() => {
     try {
@@ -43,12 +51,14 @@ export function Study({ id, line }: { id?: string; line?: string }) {
     title: "词卡练习",
     minutes: 0,
   });
-  const [source, setSource] = useState(() =>
-    playlist(a, p, s, "today").length ? "today" : playlist(a, p, s, "due").length ? "due" : "all",
-  );
+  const [source, setSource] = useState(() => {
+    const k = line?.split(":")[1];
+    if (k && Object.hasOwn(sources, k)) return k;
+    return playlist(a, p, s, "today").length ? "today" : playlist(a, p, s, "due").length ? "due" : "all";
+  });
   const [minutes, setMinutes] = useState(0);
   const [running, run] = useState(false);
-  const [selected, select] = useState(id && line ? id + "|" + line : "");
+  const [selected, select] = useState(id && (line === "#0" || line === "#1") ? id + "|" + line : "");
   const [step, label] = useState("");
   const [tip, say] = useState("");
   const [notice, warn] = useState("");
@@ -62,7 +72,30 @@ export function Study({ id, line }: { id?: string; line?: string }) {
   const ready = useRef<Promise<unknown>>(Promise.resolve());
   const item = list.items[list.at];
   const { entry, error } = useEntry(tab === "practice" ? item?.id : null);
-  const choices = playlist(a, p, s, source);
+  const choices = useMemo(() => (tab === "home" ? playlist(a, p, s, source) : []), [a, p, s, tab, source]);
+  useEffect(() => {
+    if (!entry || !positionKey) return;
+    const seq = sequence(entry, prefs, item.line);
+    const offset = seq.findIndex((x) => x.key === positionKey && x.kind !== "zh");
+    if (offset >= 0) {
+      cursor.current.offset = offset;
+      select(positionKey);
+    }
+    remember("");
+  }, [entry, positionKey]);
+  useEffect(() => {
+    if (auto && entry && !positionKey) {
+      autoStart(false);
+      void start();
+    }
+  }, [auto, entry, positionKey]);
+  function rememberLine(id: string, key: string) {
+    try {
+      localStorage.setItem(progressKey, JSON.stringify({ id, key }));
+    } catch {
+      /* unavailable storage */
+    }
+  }
   function pause() {
     ++token.current;
     queue.current.id = "";
@@ -86,6 +119,7 @@ export function Study({ id, line }: { id?: string; line?: string }) {
     seek({ ...base, at: idx });
     const target = base.items[idx];
     select(target.line ? target.id + "|" + target.line : "");
+    scrollTitle(false);
     save(undefined);
     say("");
   }
@@ -101,6 +135,7 @@ export function Study({ id, line }: { id?: string; line?: string }) {
       cursor.current = { at: row.index, offset: row.offset, action: ev.rep };
       run(true);
       select(row.line.key);
+      if (!ev.rep) rememberLine(list.items[row.index].id, row.line.key);
       label(names[row.line.kind] + " · " + (ev.rep + 1) + "/" + row.line.count);
       if (!ev.rep && row.line.kind !== "zh") mark(row.line.key, { last: Date.now() });
     } else if (ev.event === "nozh") warn("本机中文离线语音不可用，已跳过释义朗读。");
@@ -133,6 +168,7 @@ export function Study({ id, line }: { id?: string; line?: string }) {
   function complete(timed = false) {
     run(false);
     end(true);
+    rememberLine("", "");
     label("");
     select("");
     say(timed ? "本次计时已结束" : "本组练习已完成");
@@ -151,6 +187,16 @@ export function Study({ id, line }: { id?: string; line?: string }) {
   function open(items: Item[], title: string, at = 0, minutes = 0, random = true) {
     if (!items.length) return;
     reset();
+    scrollTitle(false);
+    remember("");
+    if (!random) {
+      try {
+        const lastCue = JSON.parse(localStorage.getItem(progressKey) || "null");
+        if (lastCue?.id === items[at]?.id && typeof lastCue.key === "string") remember(lastCue.key);
+      } catch {
+        /* invalid saved position */
+      }
+    } else rememberLine("", "");
     deadline.current = 0;
     if (random && prefs.order === "shuffle") items = shuffle(items, Date.now());
     cursor.current = { at, offset: 0, action: 0 };
@@ -164,12 +210,15 @@ export function Study({ id, line }: { id?: string; line?: string }) {
     reset();
     cursor.current = { at: idx, offset: 0, action: 0 };
     atWord(idx, list);
+    rememberLine("", "");
+    autoStart(running);
     window.scrollTo(0, 0);
   }
   function change(m: Mode) {
     pause();
     configure({ mode: m });
     cursor.current.action = 0;
+    autoStart(false);
     label("");
     say("");
     warn("");
@@ -180,28 +229,6 @@ export function Study({ id, line }: { id?: string; line?: string }) {
   }
   async function check(l: Line, n: number) {
     await assess(l, () => n === token.current, label, save, say);
-  }
-  async function single(l: Line, mic = false, accent = s.accent) {
-    pause();
-    const n = token.current;
-    run(true);
-    say("");
-    warn("");
-    try {
-      if (mic) await check(l, n);
-      else {
-        label("");
-        const status = await play(l.kind === "word" ? a.audio(entry!, accent) : url(l, list.at), l.text, accent, prefs.speed);
-        if (status === "unsupported") throw Error("无法播放示范，请检查语音引擎。");
-      }
-    } catch (e) {
-      if (n === token.current) warn((e as Error).message);
-    } finally {
-      if (n === token.current) {
-        run(false);
-        label("");
-      }
-    }
   }
   async function start(restart = false) {
     if (running) {
@@ -222,7 +249,7 @@ export function Study({ id, line }: { id?: string; line?: string }) {
     if (!deadline.current && list.minutes) deadline.current = Date.now() + list.minutes * 60000;
     const begin = cursor.current.at;
     try {
-      if (android && prefs.mode === "listen" && a.kind === "open") {
+      if (android && playMode === "listen" && a.kind === "open") {
         label("准备随身听…");
         const rows: { index: number; offset: number; line: Line }[] = [];
         const from = prefs.order === "loop" ? 0 : begin;
@@ -257,7 +284,7 @@ export function Study({ id, line }: { id?: string; line?: string }) {
         });
         return;
       }
-      if (prefs.mode === "repeat") warm();
+      if (playMode === "repeat") warm();
       let i = begin;
       while (n === token.current) {
         const x = list.items[i],
@@ -269,7 +296,8 @@ export function Study({ id, line }: { id?: string; line?: string }) {
           const l = seq[j];
           say("");
           select(l.key);
-          const steps = actions(l, prefs.mode);
+          rememberLine(x.id, l.key);
+          const steps = actions(l, playMode);
           for (let k = cursor.current.action; k < steps.length; k++) {
             if (n !== token.current) return;
             cursor.current = { at: i, offset: j, action: k };
@@ -321,11 +349,17 @@ export function Study({ id, line }: { id?: string; line?: string }) {
   }
   function back() {
     reset();
+    autoStart(false);
     if (options) {
       settings(false);
       return;
     }
-    if (tab === "home") go({ page: "today" });
+    if (tab === "practice" && list.title === "词组练习") {
+      setTab("library");
+      return;
+    }
+    if (tab === "home" || (tab === "library" && line === "practice:library"))
+      go({ page: line?.startsWith("practice:") ? "practice" : "today" });
     else setTab("home");
   }
 
@@ -333,31 +367,49 @@ export function Study({ id, line }: { id?: string; line?: string }) {
     pause();
     cursor.current.offset = cursor.current.action = 0;
     settings(true);
-    window.scrollTo(0, 0);
   };
   return (
-    <div className={tab === "practice" && !options ? "wa wa-session" : "wa"}>
-      {options ? (
-        <Settings close={() => settings(false)} />
-      ) : (
-        <>
-          <div className="wa-head">
-            <button onClick={back} aria-label="返回">
-              <ArrowLeft />
-            </button>
-            <strong>
-              {tab === "library" ? "词组库" : tab === "home" ? "随身听" : list.title}
-              {tab === "practice" && (
-                <small>
-                  {list.at + 1} / {list.items.length}
-                  {list.minutes ? " · " + list.minutes + " 分" : ""}
-                </small>
-              )}
-            </strong>
-            <button aria-label="听读设置" onClick={manage}>
-              <SlidersHorizontal size={20} />
-            </button>
+    <div className={tab === "practice" ? "wa wa-session" : "wa"}>
+      {options && (
+        <Sheet open onClose={() => settings(false)} label="听读设置">
+          <div className="wa">
+            <Settings close={() => settings(false)} />
           </div>
+        </Sheet>
+      )}
+      <>
+        <div className="wa-head">
+          <button onClick={back} aria-label="返回">
+            <ArrowLeft />
+          </button>
+          <strong>
+            {tab === "library" ? "词组库" : tab === "home" ? "随身听" : scrolled && entry ? entry.w : list.title}
+            {tab === "practice" && (
+              <small>
+                {list.at + 1} / {list.items.length}
+                {list.minutes ? " · " + list.minutes + " 分" : ""}
+              </small>
+            )}
+          </strong>
+          {tab === "practice" && entry && (
+            <button
+              className="wa-save"
+              aria-label={p.bookmarks.includes(entry.id) ? "取消收藏" : "收藏单词"}
+              aria-pressed={p.bookmarks.includes(entry.id)}
+              onClick={() => toggleBookmark(entry.id)}
+            >
+              {p.bookmarks.includes(entry.id) ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
+            </button>
+          )}
+          <button aria-label="听读设置" onClick={manage}>
+            <SlidersHorizontal size={20} />
+          </button>
+        </div>
+        {tab === "practice" ? (
+          <div className="wa-meter">
+            <div style={{ width: (100 * (list.at + 1)) / list.items.length + "%" }} />
+          </div>
+        ) : (
           <div className="wa-modes">
             {(Object.keys(modes) as Mode[]).map((m) => (
               <button key={m} aria-pressed={prefs.mode === m} onClick={() => change(m)}>
@@ -366,117 +418,99 @@ export function Study({ id, line }: { id?: string; line?: string }) {
               </button>
             ))}
           </div>
-          {tab === "library" ? (
-            <Library choose={(xs) => open(xs, "词组练习", 0, minutes)} />
-          ) : tab === "home" ? (
-            <>
-              <section className="wa-plan">
-                <h2>今天练多久？</h2>
-                <div className="wa-times">
-                  {timeOptions.map((x) => (
-                    <button aria-pressed={minutes === x} key={x} onClick={() => setMinutes(x)}>
-                      {x ? x + " 分" : "不限"}
-                    </button>
-                  ))}
-                </div>
-                <label htmlFor="wa-list">播放列表</label>
-                <select id="wa-list" value={source} onChange={(e) => setSource(e.target.value)}>
-                  {Object.entries(sources).map(([key, name]) => (
-                    <option value={key} key={key}>
-                      {name}
-                    </option>
-                  ))}
-                  {a.topics.map(([, name], i) => (
-                    <option value={"t" + i} key={i}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-                <p>
-                  {choices.length
-                    ? choices.length.toLocaleString() +
-                      " 项 · " +
-                      (prefs.mode === "free"
-                        ? "按需点读"
-                        : prefs.words + " 遍单词 · " + prefs.limit + " 组搭配 · " + prefs.examples + " 遍例句")
-                    : "暂无内容，换个列表试试"}
-                </p>
-                <button
-                  className="solid"
-                  disabled={!choices.length}
-                  onClick={() => open(choices, sources[source] ?? "主题听读", 0, minutes)}
-                >
-                  进入{modes[prefs.mode]} <ChevronRight size={18} />
-                </button>
-                {last && (
-                  <button className="wa-last" onClick={() => open(last.items, last.title, last.at, last.minutes, false)}>
-                    继续 · {a.byId.get(last.items[last.at].id)?.word}（{last.at + 1}/{last.items.length}）
-                  </button>
-                )}
-              </section>
-              <button className="wa-link" onClick={() => setTab("library")}>
-                <BookOpen />
-                <span>词组库</span>
-                <ChevronRight />
-              </button>
-              <h3>工作专题</h3>
-              <div className="wa-work">
-                {["money", "loan", "deal", "lead"].map((k) => (
-                  <button key={k} onClick={() => open(playlist(a, p, s, k), sources[k], 0, minutes)}>
-                    {sources[k]}
-                    <ChevronRight size={16} />
+        )}
+        {tab === "library" ? (
+          <Library choose={(xs) => open(xs, "词组练习", 0, minutes)} />
+        ) : tab === "home" ? (
+          <>
+            <section className="wa-plan">
+              <h2>今天练多久？</h2>
+              <div className="wa-times">
+                {timeOptions.map((x) => (
+                  <button aria-pressed={minutes === x} key={x} onClick={() => setMinutes(x)}>
+                    {x ? x + " 分" : "不限"}
                   </button>
                 ))}
               </div>
-            </>
-          ) : entry ? (
-            <>
-              <EntryView
-                key={item.id + "|" + (item.line ?? "")}
-                entry={entry}
-                mode="study"
-                playback={{
-                  active: selected,
-                  take,
-                  single,
-                  pause: () => {
-                    pause();
-                    say("");
-                    warn("");
-                    select("");
-                  },
-                }}
-              />
-              <div className="wa-dock">
-                {notice && <p role="alert">{notice}</p>}
-                <p role="status">
-                  {step}
-                  {tip && !step && <strong>{tip}</strong>}
-                </p>
-                <div className="wa-transport">
-                  <button aria-label="上一词" disabled={list.at === 0} onClick={() => jump(list.at - 1)}>
-                    <ChevronLeft />
-                  </button>
-                  {(prefs.mode !== "free" || running) && (
-                    <button
-                      className="solid"
-                      aria-label={running ? "暂停" : finished ? "再来一遍" : "开始" + modes[prefs.mode]}
-                      onClick={() => start(finished)}
-                    >
-                      {running ? <Pause size={21} /> : finished ? <RotateCcw size={21} /> : <Play size={21} fill="currentColor" />}
-                    </button>
-                  )}
-                  <button aria-label="下一词" disabled={list.at + 1 === list.items.length} onClick={() => jump(list.at + 1)}>
-                    <ChevronRight />
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <p>{error || "正在打开词卡…"}</p>
-          )}
-        </>
-      )}
+              <label htmlFor="wa-list">播放列表</label>
+              <select id="wa-list" value={source} onChange={(e) => setSource(e.target.value)}>
+                {Object.entries(sources).map(([key, name]) => (
+                  <option value={key} key={key}>
+                    {name}
+                  </option>
+                ))}
+                {a.topics.map(([, name], i) => (
+                  <option value={"t" + i} key={i}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <p>
+                {choices.length
+                  ? choices.length.toLocaleString() +
+                    " 项 · " +
+                    (prefs.mode === "free"
+                      ? "按需点读"
+                      : prefs.words + " 遍单词 · " + prefs.limit + " 组搭配 · " + prefs.examples + " 遍例句")
+                  : "暂无内容，换个列表试试"}
+              </p>
+              <button className="solid" disabled={!choices.length} onClick={() => open(choices, sources[source] ?? "主题听读", 0, minutes)}>
+                进入{modes[prefs.mode]} <ChevronRight size={18} />
+              </button>
+              {last && (
+                <button className="wa-last" onClick={() => open(last.items, last.title, last.at, last.minutes, false)}>
+                  继续 · {a.byId.get(last.items[last.at].id)?.word}（{last.at + 1}/{last.items.length}）
+                </button>
+              )}
+            </section>
+            <button className="wa-link" onClick={() => setTab("library")}>
+              <BookOpen />
+              <span>词组库</span>
+              <ChevronRight />
+            </button>
+            <h3>工作专题</h3>
+            <div className="wa-work">
+              {["money", "loan", "deal", "lead"].map((k) => (
+                <button key={k} onClick={() => open(playlist(a, p, s, k), sources[k], 0, minutes)}>
+                  {sources[k]}
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+            </div>
+          </>
+        ) : entry ? (
+          <>
+            <EntryView
+              key={item.id + "|" + (item.line ?? "")}
+              entry={entry}
+              mode="study"
+              prev={list.at > 0 ? () => jump(list.at - 1) : undefined}
+              last={list.at + 1 === list.items.length}
+              next={list.at + 1 === list.items.length ? back : () => jump(list.at + 1)}
+              playback={{
+                options,
+                active: selected,
+                take,
+                running,
+                finished,
+                tip,
+                step,
+                notice,
+                change,
+                scrolled: scrollTitle,
+                start: () => void start(finished),
+                pause: () => {
+                  pause();
+                  say("");
+                  warn("");
+                },
+              }}
+            />
+          </>
+        ) : (
+          <p>{error || "正在打开词卡…"}</p>
+        )}
+      </>
     </div>
   );
 }

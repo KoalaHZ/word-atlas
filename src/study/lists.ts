@@ -3,6 +3,7 @@ import type { Progress, Settings } from "../store/store";
 import { todayPlan } from "../store/session";
 import { keyFor, lines, type Line, type Plan } from "./plan";
 import { splitPair } from "../lib/text";
+import work from "./work.json";
 import business from "./business.json";
 export type Item = { id: string; line?: string };
 export const sources: Record<string, string> = {
@@ -61,11 +62,22 @@ export function playlist(a: Atlas, p: Progress, s: Settings, source: string): It
 }
 export function allLines(e: Entry, s: Plan): Line[] {
   const main = lines(e, { ...s, limit: e.col.length, examples: s.examples || 1 });
+  if (Object.hasOwn(work, e.id)) {
+    const { en, zh } = splitPair(work[e.id as keyof typeof work]);
+    const i = main.findIndex((l) => l.kind === "example");
+    main.splice(i < 0 ? main.length : i, 0, { kind: "example", key: keyFor(e.id, "#work"), text: en, zh, count: s.examples || 1, read: 0 });
+  }
   if (e.ex[1])
     main.push({ kind: "example", text: e.ex[1].en, zh: e.ex[1].zh, key: keyFor(e.id, "#1"), clip: "ex2", count: s.examples || 1, read: 0 });
   return main;
 }
 export function sequence(e: Entry, s: Plan, line?: string) {
   return line ? allLines(e, s).filter((l) => l.key === keyFor(e.id, line)) : lines(e, s);
+}
+// An explicit group play covers every row, regardless of the shorter automatic playlist.
+export function groupLines(e: Entry, s: Plan, kind: "phrase" | "example") {
+  return allLines(e, s)
+    .filter((l) => l.kind === kind)
+    .map((l) => ({ ...l, count: 1 }));
 }
 export const phrases = (e: Entry) => e.col.map((c) => ({ id: e.id, ...splitPair(c) }));

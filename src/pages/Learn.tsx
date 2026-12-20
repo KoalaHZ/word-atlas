@@ -112,18 +112,7 @@ function Intro({ step }: { step: Step }) {
   if (!entry) return <span className="spinner" />;
   return (
     <div className="intro">
-      <p className="stage-label">
-        <span className="dot dot-new" /> 初次见面
-      </p>
-      <EntryView entry={entry} mode="intro" />
-      <footer className="learn-actions">
-        <button className="btn btn-primary btn-xl" onClick={next} autoFocus>
-          认识了 <ArrowRight size={20} />
-        </button>
-        <span className="hint-keys">
-          <kbd>Enter</kbd> 继续
-        </span>
-      </footer>
+      <EntryView entry={entry} mode="intro" next={next} />
     </div>
   );
 }

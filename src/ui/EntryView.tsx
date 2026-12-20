@@ -5,19 +5,23 @@ import {
   Lightbulb,
   Share2,
   AudioLines,
-  ChevronLeft,
-  ChevronRight,
-  Headphones,
+  ArrowLeft,
+  ArrowRight,
+  Play,
+  Pause,
+  RotateCcw,
+  SlidersHorizontal,
   Mic,
-  Square,
   Volume2,
 } from "lucide-react";
-import { allLines } from "../study/lists";
+import { allLines, groupLines, sequence } from "../study/lists";
 import type { Line } from "../study/plan";
-import { assess, type Take } from "../study/assess";
+import { type Take } from "../study/assess";
 import { Star } from "../study/library";
-import { replay, stopCheck, stopReplay } from "../study/engine";
-import { play, stopAudio } from "../lib/audio";
+import { replay } from "../study/engine";
+import { useDrill } from "../study/useDrill";
+import { configure, Settings } from "../study/Settings";
+import { Sheet } from "./Sheet";
 import "./folio.css";
 
 import type { Entry, WordRef } from "../atlas/types";
@@ -28,7 +32,7 @@ import { toggleBookmark, useStore } from "../store/store";
 import { Illustration } from "./Illustration";
 import { Speak } from "./Speak";
 import { shareWord } from "./share";
-import { go, openWord } from "../lib/router";
+import { openWord } from "../lib/router";
 
 export function Highlight({ text, word }: { text: string; word: string }) {
   const parts = splitHighlight(text, word);
@@ -74,17 +78,30 @@ export function Pronounce({ entry, refw }: { entry: Entry; refw: WordRef | Entry
   );
 }
 
-type Accent = "uk" | "us";
 type Playback = {
   active: string;
-  single: (line: Line, mic?: boolean, accent?: Accent) => void;
-  pause: () => void;
+  options: boolean;
+  running: boolean;
+  finished: boolean;
+  step: string;
+  tip: string;
+  notice: string;
   take?: Take;
+  start: () => void;
+  pause: () => void;
+  change: (mode: "listen" | "repeat") => void;
+  scrolled: (v: boolean) => void;
 };
-type Props = { entry: Entry; mode?: "intro" | "study" | "detail"; playback?: Playback };
-type Tab = "释义" | "搭配" | "例句" | "用法";
+type Props = {
+  entry: Entry;
+  mode?: "intro" | "study" | "detail";
+  playback?: Playback;
+  next?: () => void;
+  prev?: () => void;
+  last?: boolean;
+};
 
-export function EntryView({ entry, mode = "detail", playback }: Props) {
+export function EntryView({ entry, mode = "detail", playback, prev, next, last }: Props) {
   const atlas = useAtlas();
   const ref = atlas.byId.get(entry.id);
   const topic = atlas.topics.findIndex((t) => t[0] === entry.topic);
@@ -96,9 +113,6 @@ export function EntryView({ entry, mode = "detail", playback }: Props) {
   const word = lines[0];
   const pairs = lines.filter((l) => l.kind === "phrase"),
     examples = lines.filter((l) => l.kind === "example");
-  const tabs: Tab[] = ["释义"];
-  if (pairs.length) tabs.push("搭配");
-  if (examples.length) tabs.push("例句");
   const related = [
     ["词族", entry.fam],
     ["近义", entry.syn],
@@ -152,232 +166,324 @@ export function EntryView({ entry, mode = "detail", playback }: Props) {
       </aside>
     ),
   ].filter(Boolean);
-  if (usage.length) tabs.push("用法");
-  const [tab, setTab] = useState<Tab>("释义");
-  const [idx, page] = useState(0);
-  const [feedback, show] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [local, save] = useState<Take>();
-  const token = useRef(0);
-  const active = playback?.active;
+  const [options, settings] = useState(false);
+  const [shownAccent, showAccent] = useState(accent);
+  useEffect(() => showAccent(accent), [accent]);
+  const scroll = useRef<HTMLDivElement>(null);
+  const finger = useRef<[number, number] | null>(null);
+  const follow = useRef(true);
+  const drill = useDrill(entry, () => playback?.pause());
   useEffect(() => {
-    if (!active) return;
-    const pair = pairs.findIndex((l) => l.key === active),
-      example = examples.findIndex((l) => l.key === active);
-    setTab(pair >= 0 ? "搭配" : example >= 0 ? "例句" : "释义");
-    page(Math.max(0, pair, example));
-  }, [active]);
-  const count = tab === "释义" ? entry.senses.length : tab === "搭配" ? pairs.length : tab === "例句" ? examples.length : usage.length;
-  const line = (tab === "搭配" ? pairs[idx] : tab === "例句" ? examples[idx] : word) ?? word;
-  const sense = entry.senses[idx];
-  const take = playback?.take ?? local;
-  const points = oral?.[line.key]?.score;
-  const [dialect, choose] = useState(accent);
-  const ipa = entry[dialect] || entry.uk || entry.us;
-  function stopLocal() {
-    ++token.current;
-    stopAudio();
-    stopCheck();
-    stopReplay();
-  }
+    if (playback?.options) drill.stop();
+  }, [playback?.options]);
+  const active = drill.key || playback?.active || "";
+  const busy = drill.busy || !!playback?.running;
+  const take = drill.key ? drill.take : (playback?.take ?? drill.take);
+  const status = drill.status || playback?.step;
+  const message = drill.tip || playback?.notice || playback?.tip;
+  const repeat = study.mode === "repeat";
   function stop() {
-    if (playback) playback.pause();
-    else stopLocal();
-    setBusy(false);
-    show("");
+    drill.stop();
+    playback?.pause();
+  }
+  function group(kind: "phrase" | "example") {
+    follow.current = true;
+    drill.start(groupLines(entry, study, kind));
+  }
+  function change(v: "repeat" | "listen") {
+    if (study.mode === v) return;
+    drill.stop();
+    if (playback) playback.change(v);
+    else configure({ mode: v });
+  }
+  function toggle() {
+    if (drill.busy) {
+      drill.pause();
+      return;
+    }
+    if (playback?.running) {
+      playback.pause();
+      return;
+    }
+    follow.current = true;
+    if (drill.paused) {
+      void drill.resume();
+      return;
+    }
+    drill.stop();
+    if (playback) playback.start();
+    else drill.start(sequence(entry, study).filter((l) => l.kind !== "zh"));
   }
   useEffect(() => {
-    if (playback) return;
-    function hide() {
-      if (document.hidden) stop();
-    }
-    document.addEventListener("visibilitychange", hide);
-    return () => {
-      document.removeEventListener("visibilitychange", hide);
-      stopLocal();
-    };
-  }, []);
-  async function act(target: Line, mic = false, voice: Accent = dialect) {
-    if (playback) return playback.single(target, mic, voice);
-    stop();
-    const n = token.current;
-    setBusy(true);
-    try {
-      if (mic) await assess(target, () => token.current === n, show, save, show);
-      else {
-        const clip = target.kind === "word" ? atlas.audio(entry, voice) : target.clip ? atlas.audio(entry, target.clip) : null;
-        if ((await play(clip, target.text, voice, study.speed)) === "unsupported") throw Error("无法播放");
-      }
-    } catch (e) {
-      if (n === token.current) show((e as Error).message);
-    } finally {
-      if (n === token.current) setBusy(false);
-    }
+    const pane = scroll.current;
+    if (!pane || !active || !follow.current) return;
+    const row = pane.querySelector<HTMLElement>("[data-active=true]");
+    if (!row) return;
+    const r = row.getBoundingClientRect(),
+      frame = pane.getBoundingClientRect();
+    if (active === entry.id && pane.scrollTop > 120) pane.scrollTo({ top: 0, behavior: "smooth" });
+    else if (r.top < frame.top || r.bottom > frame.bottom - 5)
+      pane.scrollTo({ top: pane.scrollTop + r.top - frame.top - 36, behavior: "smooth" });
+  }, [active, entry.id, message]);
+  function feedback(l: Line) {
+    const current = active === l.key;
+    const feedback = current ? message : "";
+    const score = oral?.[l.key]?.score;
+    const canReplay = take?.key === l.key;
+    if (!feedback && !canReplay && score == null && !(l.kind === "phrase" && (oral?.[l.key]?.saved || (current && !busy)))) return null;
+    return (
+      <div className="fo-feedback" role={current ? "status" : undefined}>
+        <span>{feedback || (score != null ? score + " 分" : "")}</span>
+        {l.kind === "phrase" && <Star name={l.key} />}
+        {canReplay && (
+          <button
+            aria-label="回听录音"
+            onClick={() => {
+              if (take === drill.take) drill.listenBack();
+              else if (playback?.take) {
+                stop();
+                replay(playback.take.pcm);
+              }
+            }}
+          >
+            <AudioLines size={20} />
+          </button>
+        )}
+      </div>
+    );
   }
-  function move(delta: number) {
-    stop();
-    page((idx + delta + count) % count);
+  function mic(l: Line) {
+    return (
+      <button
+        className="fo-mic"
+        aria-label={l.kind === "word" ? "跟读评分" : "跟读 " + l.text}
+        onClick={() => {
+          follow.current = true;
+          drill.start([l], "read");
+        }}
+      >
+        <Mic size={21} />
+      </button>
+    );
   }
-  const finger = useRef<[number, number] | undefined>(undefined);
+  function rows(items: Line[], kind: "phrase" | "example") {
+    if (!items.length) return null;
+    const name = kind === "phrase" ? "搭配" : "例句";
+    return (
+      <section className={"fo-" + kind + "s"}>
+        <div className="fo-heading">
+          <h3>
+            {kind === "phrase" ? "常用搭配" : "例句"} <small>{items.length}</small>
+          </h3>
+          <button aria-label={"整组播放" + name} onClick={() => group(kind)}>
+            <AudioLines size={17} />
+            整组播放
+          </button>
+        </div>
+        <div className="fo-stack">
+          {items.map((l, i) => (
+            <div key={l.key + i} className="fo-row" data-active={active === l.key}>
+              <div className="fo-hit">
+                <button className="fo-line" aria-label={"播放 " + l.text} onClick={() => drill.start([l], "hear")}>
+                  <Volume2 size={18} />
+                  <span>
+                    {kind === "example" && <em>{l.clip === "ex" ? "日常" : l.clip === "ex2" ? "雅思" : "商务"}</em>}
+                    <span className={"fo-" + kind} lang="en">
+                      {kind === "example" ? <Highlight text={l.text} word={entry.w} /> : l.text}
+                    </span>
+                    <span className="fo-zh">{l.zh}</span>
+                  </span>
+                </button>
+                {mic(l)}
+              </div>
+              {feedback(l)}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  const sense = entry.senses[0];
   const state = oral?.[entry.id];
   const flag = (v?: boolean) => (v == null ? "—" : v ? "✓" : "再练");
   const trained = pairs.filter((l) => {
     const m = oral?.[l.key];
     return m?.heard || m?.understood || (m?.score != null && !m.weak);
   }).length;
+  const label = busy ? "暂停" : drill.paused ? "继续" : playback?.finished ? "再来一遍" : "连播";
   return (
     <article className={"folio fo-" + mode}>
-      <div className="fo-meta">
-        <span className={"chip chip-level lv-" + entry.cefr}>{entry.cefr}</span>
-        <span>{atlas.topics[topic]?.[1]}</span>
-        {card && <span>{isMastered(card) ? "已掌握" : "学习中"}</span>}
-        <div />
-        {!playback && (
-          <button aria-label="随身听" onClick={() => go({ page: "study", id: entry.id })}>
-            <Headphones size={19} />
+      {mode !== "study" && (
+        <div className="fo-toolbar">
+          <span>
+            {ref ? "№ " + String(ref.order + 1).padStart(4, "0") : ""} <i>Word Atlas</i>
+          </span>
+          <button aria-label={saved ? "取消收藏" : "收藏单词"} aria-pressed={saved} onClick={() => toggleBookmark(entry.id)}>
+            {saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
           </button>
-        )}
-        <button aria-label={saved ? "取消收藏" : "收藏单词"} aria-pressed={saved} onClick={() => toggleBookmark(entry.id)}>
-          {saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
-        </button>
-        <button
-          aria-label="生成分享卡片"
-          onClick={() => {
-            stop();
-            void shareWord(atlas, entry);
-          }}
-        >
-          <Share2 size={18} />
-        </button>
-      </div>
-      <div className="fo-art">
-        <Illustration src={atlas.img(entry)} word={entry.w} topic={topic} eager alt={entry.w + " 插画"} />
-      </div>
-      {ref && <div className="fo-id">№ {String(ref.order + 1).padStart(4, "0")}　·　Word Atlas</div>}
-      <h2 lang="en" style={{ fontSize: "min(40px," + Math.min(10, 142 / entry.w.length) + "vw)" }}>
-        {entry.w}
-      </h2>
-      <div className="fo-ipa">
-        {(["uk", "us"] as const).map((acc) => (
           <button
-            key={acc}
-            aria-label={acc === "uk" ? "英式发音" : "美式发音"}
-            aria-pressed={acc === dialect}
-            onClick={() => {
-              choose(acc);
-              void act(word, false, acc);
-            }}
-          >
-            {acc === "uk" ? "英" : "美"}
-          </button>
-        ))}
-        <span className="ipa">{ipa}</span>
-      </div>
-      <nav className="fo-tabs" aria-label="词条内容">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            aria-pressed={t === tab}
-            onClick={() => {
-              if (t !== tab) {
-                stop();
-                setTab(t);
-                page(0);
-              }
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
-      <div
-        className="fo-page"
-        key={tab + idx}
-        onTouchStart={(e) => {
-          finger.current = [e.touches[0].clientX, e.touches[0].clientY];
-        }}
-        onTouchEnd={(e) => {
-          if (!finger.current || count <= 1) return;
-          const [x, y] = finger.current,
-            dx = e.changedTouches[0].clientX - x,
-            dy = e.changedTouches[0].clientY - y;
-          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx > 0 ? -1 : 1);
-        }}
-      >
-        {tab === "释义" && sense && (
-          <>
-            <div className="fo-meaning">
-              <i>{sense.pos}</i> {sense.zh}
-            </div>
-            <div lang="en">{sense.en}</div>
-          </>
-        )}
-        {tab === "搭配" && (
-          <>
-            <div className="fo-phrase" lang="en">
-              <Highlight text={line.text} word={entry.w} />
-            </div>
-            <div>{line.zh}</div>
-          </>
-        )}
-        {tab === "例句" && (
-          <>
-            <div lang="en">
-              <i>{idx ? "雅思" : "日常"}</i> <Highlight text={line.text} word={entry.w} />
-            </div>
-            <div>{line.zh}</div>
-          </>
-        )}
-        {tab === "用法" && usage[idx]}
-      </div>
-      <div className={"fo-controls" + (take?.key === line.key ? " has-take" : "")}>
-        {count > 1 && (
-          <div className="fo-pages">
-            <button aria-label="上一条" onClick={() => move(-1)}>
-              <ChevronLeft size={19} />
-            </button>
-            {idx + 1} / {count}
-            <button aria-label="下一条" onClick={() => move(1)}>
-              <ChevronRight size={19} />
-            </button>
-          </div>
-        )}
-        {tab === "搭配" && <Star name={line.key} />}
-        <div className="fo-spacer" />
-        {points != null && <b>{points}分</b>}
-        {take?.key === line.key && (
-          <button
-            aria-label="回听录音"
+            aria-label="生成分享卡片"
             onClick={() => {
               stop();
-              replay(take.pcm);
+              void shareWord(atlas, entry);
             }}
           >
-            <AudioLines size={20} />
+            <Share2 size={18} />
           </button>
-        )}
-        {busy ? (
-          <button aria-label="停止" onClick={stop}>
-            <Square size={18} />
+          <button
+            aria-label="听读设置"
+            onClick={() => {
+              stop();
+              settings(true);
+            }}
+          >
+            <SlidersHorizontal size={19} />
           </button>
-        ) : (
-          <button className="fo-listen" aria-label="播放" onClick={() => act(line)}>
-            <Volume2 size={22} />
-          </button>
-        )}
-        <button className="fo-mic" aria-label="跟读评分" onClick={() => act(line, true)}>
-          <Mic size={22} />
-        </button>
-      </div>
-      {feedback && (
-        <div className="fo-feedback" role="status">
-          {feedback}
         </div>
       )}
-      {tab === "释义" && (state?.heard != null || state?.understood != null || trained > 0) && (
-        <div className="fo-stats">
-          听辨 {flag(state?.heard)}　词义 {flag(state?.understood ?? (card ? card.lapses === 0 : undefined))}　搭配 {trained}/{pairs.length}
+      <div
+        ref={scroll}
+        className="fo-scroll"
+        onScroll={(e) => playback?.scrolled(e.currentTarget.scrollTop > 105)}
+        onWheel={() => {
+          follow.current = false;
+        }}
+        onTouchStart={(e) => {
+          finger.current = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null;
+        }}
+        onTouchMove={() => {
+          follow.current = false;
+        }}
+        onTouchCancel={() => {
+          finger.current = null;
+        }}
+        onTouchEnd={(e) => {
+          if (!finger.current) return;
+          const [x, y] = finger.current;
+          finger.current = null;
+          const dx = e.changedTouches[0].clientX - x,
+            dy = e.changedTouches[0].clientY - y;
+          if (Math.abs(dx) > 78 && Math.abs(dx) > 2 * Math.abs(dy)) {
+            if (dx > 0) prev?.();
+            else if (!last) next?.();
+          }
+        }}
+      >
+        <header className="fo-hero">
+          <div>
+            <div className="fo-tags">
+              <span className={"chip chip-level lv-" + entry.cefr}>{entry.cefr}</span>
+              {atlas.topics[topic]?.[1]}
+              {card && <span>{isMastered(card) ? "已掌握" : "学习中"}</span>}
+            </div>
+            <h2 lang="en" style={{ fontSize: "min(38px," + Math.min(9.4, 110 / entry.w.length) + "vw)" }}>
+              {entry.w}
+            </h2>
+            <div className="fo-ipa">
+              {(["uk", "us"] as const).map((v) => (
+                <button
+                  key={v}
+                  aria-label={v === "uk" ? "英式发音" : "美式发音"}
+                  aria-pressed={shownAccent === v}
+                  onClick={() => {
+                    showAccent(v);
+                    drill.start([word], "hear", v);
+                  }}
+                >
+                  {v === "uk" ? "英" : "美"}
+                </button>
+              ))}
+              <span className="ipa">{entry[shownAccent] || entry.uk || entry.us}</span>
+            </div>
+          </div>
+          <Illustration src={atlas.img(entry)} word={entry.w} topic={topic} eager alt={entry.w + " 插画"} />
+        </header>
+        <div className="fo-word" data-active={active === word.key}>
+          <div className="fo-hit">
+            <div className="fo-meaning">
+              <i>{sense?.pos}</i> {sense?.zh}
+            </div>
+            <button className="fo-speaker" aria-label={"播放 " + entry.w} onClick={() => drill.start([word], "hear", shownAccent)}>
+              <Volume2 size={22} />
+            </button>
+            {mic(word)}
+          </div>
+          {feedback(word)}
+          {sense?.en && (
+            <div className="fo-definition" lang="en">
+              {sense.en}
+            </div>
+          )}
         </div>
+        {rows(pairs, "phrase")}
+        {rows(examples, "example")}
+        <div className="fo-usage">
+          {entry.senses.slice(1).map((s, i) => (
+            <div key={i}>
+              <b>{s.pos}</b> {s.zh}
+              <div className="fo-definition" lang="en">
+                {s.en}
+              </div>
+            </div>
+          ))}
+          {usage.map((v, i) => (
+            <div key={"usage" + i}>{v}</div>
+          ))}
+          <div>
+            听辨 {flag(state?.heard)}　词义 {flag(state?.understood ?? (card ? card.lapses === 0 : undefined))}　搭配 {trained}/
+            {pairs.length}
+          </div>
+        </div>
+        <div className="fo-end">
+          {prev && (
+            <button aria-label="上一词" onClick={prev}>
+              <ArrowLeft size={18} /> 上一词
+            </button>
+          )}
+          {mode === "study" && (
+            <button
+              aria-label="生成分享卡片"
+              onClick={() => {
+                stop();
+                void shareWord(atlas, entry);
+              }}
+            >
+              <Share2 size={18} />
+            </button>
+          )}
+          <button onClick={() => scroll.current?.scrollTo({ top: 0, behavior: "smooth" })}>回到词头 ↑</button>
+        </div>
+      </div>
+      <div className="wa-dock">
+        {(status || (!active && message) || playback?.notice) && (
+          <div className="fo-status" role="status">
+            {playback?.notice || status || message}
+          </div>
+        )}
+        <div className="wa-transport">
+          <div className="fo-seg">
+            {(["listen", "repeat"] as const).map((v) => (
+              <button key={v} aria-pressed={repeat === (v === "repeat")} onClick={() => change(v)}>
+                {v === "listen" ? "纯听" : "跟读"}
+              </button>
+            ))}
+          </div>
+          <button className="solid" aria-label={label === "连播" ? "开始" + (repeat ? "跟读" : "纯听") : label} onClick={toggle}>
+            {busy ? <Pause size={17} /> : playback?.finished ? <RotateCcw size={17} /> : <Play size={17} />}
+            {label}
+          </button>
+          <button className="fo-next" disabled={!next} onClick={next}>
+            {mode === "intro" ? "认识了" : last ? "完成" : "下一词"}
+            <ArrowRight size={18} />
+          </button>
+        </div>
+      </div>
+      {options && (
+        <Sheet open onClose={() => settings(false)} label="听读设置">
+          <div className="wa">
+            <Settings close={() => settings(false)} />
+          </div>
+        </Sheet>
       )}
     </article>
   );

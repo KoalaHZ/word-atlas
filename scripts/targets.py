@@ -11,7 +11,11 @@ def bucket(s):
     return f"{h:08x}"[:2]
 
 business=json.loads(Path("src/study/business.json").read_text())
+work=json.loads(Path("src/study/work.json").read_text())
 groups=defaultdict(set)
+for pair in work.values():
+    text=pair.split("｜")[0].strip()
+    groups[bucket(text)].add(text)
 words=set()
 for f in Path('public/atlas/entries').glob('*.json'):
     for e in json.loads(f.read_text()):

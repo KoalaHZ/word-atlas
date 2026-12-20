@@ -1,3 +1,4 @@
+import {go} from "../lib/router";
 import { Headphones, Keyboard, RotateCcw, Type } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas } from "../atlas/context";
@@ -54,10 +55,12 @@ export function Practice() {
   return (
     <div className="page practice">
       <header className="page-head">
-        <p className="eyebrow">练习 · Typing Studio</p>
-        <h1 className="display">让手，也记住它们。</h1>
-        <p className="lede">打字只练拼写和手感，不会改动记忆进度。</p>
+        <h1 className="display">听读练习</h1>
+        <div className="wa-shortcuts">
+          {([["library","词组库"],["weak","薄弱发音"],["mistakes","错题复习"],["business","商务精选"]] as const).map(([k,title])=><button key={k} onClick={()=>go({page:"study",line:"practice:"+k})}>{title}</button>)}
+        </div>
       </header>
+      <h2 className="wa-typing">拼写与听写</h2>
       <div className="practice-grid">
         <section className="panel">
           <h3 className="eyebrow">模式</h3>

@@ -95,37 +95,47 @@ try {
   await shot("wa-word");
   await button("开始跟读").click();
   await p.waitForFunction(() => window.calls.some((c) => c[0] === "record"));
-  await p.waitForFunction(() => /分/.test(document.querySelector(".wa-dock strong")?.innerText || ""), undefined, { timeout: 45000 });
-  console.log("worker", await p.innerText(".wa-dock"));
+  await p.waitForFunction(() => /分/.test(document.querySelector(".fo-word .fo-feedback")?.innerText || ""), undefined, { timeout: 45000 });
+  console.log("worker", await p.innerText(".fo-word"));
   await button("暂停").click();
-  await button("搭配").click();
+  await button("纯听").click();
+  assert.equal(await p.locator(".fo-phrase").count(), 7);
+  assert.equal(await p.locator(".fo-example").count(), 3);
+  assert.deepEqual(await p.locator(".fo-examples em").allInnerTexts(), ["商务", "日常", "雅思"]);
+  await button("播放 proposed acquisition").click();
   await button("收藏词组").click();
-  await button("下一条").click();
-  assert.match(await p.innerText(".fo-page"), /complete the acquisition/);
-  await button("例句").click();
-  await button("下一条").click();
-  assert.match(await p.innerText(".fo-page"), /雅思/);
+  const old = await p.evaluate(() => window.calls.length);
+  await button("整组播放搭配").click();
+  await p.waitForFunction((start) => window.calls.slice(start).filter(([op]) => op === "speak").length >= 7, old);
+  const group = await p.evaluate((start) => window.calls.slice(start), old);
+  assert(!group.some(([op]) => op === "permit" || op === "record"));
+  assert.deepEqual(
+    group.filter(([op]) => op === "speak").map(([, options]) => options.text),
+    await p.locator(".fo-phrase").allInnerTexts(),
+  );
   for (const [width, height] of [
     [320, 640],
     [360, 740],
+    [390, 844],
     [412, 915],
   ]) {
     await p.setViewportSize({ width, height });
+    await p.waitForTimeout(125);
     assert.ok(
-      await p.evaluate(
-        () =>
-          document.documentElement.scrollHeight <= innerHeight &&
-          [".fo-page", ".fo-controls"].every((selector) => {
-            const el = document.querySelector(selector);
-            return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
-          }) &&
-          document.querySelector(".wa-transport").getBoundingClientRect().bottom <= innerHeight,
-      ),
+      await p.evaluate(() => {
+        const pane = document.querySelector(".fo-scroll"),
+          dock = document.querySelector(".wa-transport");
+        pane.scrollTop = pane.scrollHeight;
+        return (
+          pane.scrollWidth <= pane.clientWidth + 1 &&
+          dock.getBoundingClientRect().bottom <= innerHeight + 1 &&
+          pane.scrollHeight > pane.clientHeight &&
+          [...pane.querySelectorAll(".fo-mic,.fo-line")].every((x) => x.offsetHeight >= 46 && x.offsetWidth >= 46)
+        );
+      }),
     );
   }
-  await button("用法").click();
-  await button("释义").click();
-  await p.click('[aria-label="下一词"]');
+  await button('下一词').click();
   assert.equal(await p.innerText(".folio h2"), "liability");
   await button("纯听").click();
   await button("返回").click();
@@ -136,12 +146,13 @@ try {
   assert.equal(await p.locator(".wa-pair").count(), 1);
   await p.locator(".wa-pair button").first().click();
   await p.waitForSelector(".fo-phrase");
-  assert.equal(await p.innerText(".fo-phrase"), "proposed acquisition");
+  await p.waitForSelector(".fo-row[data-active=true] .fo-phrase");
+  assert.equal(await p.innerText(".fo-row[data-active=true] .fo-phrase"), "proposed acquisition");
   await p.goto(base + "/#/study?id=ship");
   await p.waitForSelector(".folio");
   await button("跟读评分").click();
-  await p.waitForFunction(() => document.querySelector(".wa-dock")?.innerText.includes("混淆"), undefined, { timeout: 45000 });
-  console.log(await p.innerText(".wa-dock"));
+  await p.waitForFunction(() => document.querySelector(".fo-word")?.innerText.includes("混淆"), undefined, { timeout: 45000 });
+  console.log(await p.innerText(".fo-word"));
   await p.waitForTimeout(400);
   const record = await p.evaluate(() => JSON.parse(localStorage.getItem("word-atlas:v2:word-atlas-open")));
   assert.equal(Object.keys(record.cards).length, 0);

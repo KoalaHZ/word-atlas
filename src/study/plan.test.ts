@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Entry } from "../atlas/types";
 import { actions, cleanBook, cleanPlan, defaults, lines, quizType } from "./plan";
-import { sequence } from "./lists";
+import { sequence, groupLines } from "./lists";
 const e = {
   id: "risk",
   w: "risk",
@@ -56,4 +56,19 @@ test("old settings have safe defaults and malformed backup cannot force recordin
   assert.deepEqual(cleanBook(JSON.parse('{"risk":{"score":91,"saved":true,"pcm":"secret"},"__proto__":{"heard":true}}')), {
     risk: { score: 91, saved: true },
   });
+});
+test("whole-group tap plays every collocation once even when regular autoplay skips them", () => {
+  const group = groupLines(e, { ...defaults, limit: 0, examples: 0 }, "phrase");
+  assert.deepEqual(
+    group.map((x) => x.text),
+    ["assess risk", "risk exposure", "take a risk"],
+  );
+  assert.ok(group.every((l) => actions(l, "listen").join() === "play"));
+  const ex = groupLines(e, { ...defaults, examples: 0 }, "example");
+  assert.deepEqual(
+    ex.map((x) => x.key),
+    ["risk|#work", "risk|#0", "risk|#1"],
+  );
+  assert.ok(ex.every((x) => !actions(x, "repeat").includes("read")));
+  assert.equal(sequence(e, defaults, "#work")[0].key, "risk|#work");
 });

@@ -1,5 +1,5 @@
 import {Study} from "./study/Study";
-import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
+import { BookOpen, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
@@ -216,7 +216,7 @@ function WordSheet({ id }: { id: string | null }) {
   useEffect(() => {
     if (!id) return;
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === "INPUT") return;
+      if (["INPUT","SELECT"].includes((e.target as HTMLElement).tagName)||document.querySelector(".wa-settings")) return;
       if (e.key === "ArrowLeft") neighbor(-1);
       if (e.key === "ArrowRight") neighbor(1);
     };
@@ -226,24 +226,11 @@ function WordSheet({ id }: { id: string | null }) {
   return (
     <Sheet open={!!id} onClose={closeWord} label={ref ? `${ref.word} 词条` : "词条"} wide>
       {entry ? (
-        <EntryView key={entry.id} entry={entry} />
+        <EntryView key={entry.id} entry={entry} prev={ref&&ref.order>0?()=>neighbor(-1):undefined} next={ref&&ref.order+1<atlas.count?()=>neighbor(1):closeWord} last={ref&&ref.order+1>=atlas.count} />
       ) : error ? (
         <p className="sheet-error">{error}</p>
       ) : (
         <span className="spinner" />
-      )}
-      {ref && (
-        <nav className="sheet-nav" aria-label="切换词条">
-          <button className="icon-btn" onClick={() => neighbor(-1)} disabled={ref.order === 0} aria-label="上一个">
-            <ChevronLeft size={20} />
-          </button>
-          <span>
-            {(ref.order + 1).toLocaleString()} / {atlas.count.toLocaleString()}
-          </span>
-          <button className="icon-btn" onClick={() => neighbor(1)} disabled={ref.order >= atlas.count - 1} aria-label="下一个">
-            <ChevronRight size={20} />
-          </button>
-        </nav>
       )}
     </Sheet>
   );
