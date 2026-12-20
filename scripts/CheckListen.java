@@ -38,15 +38,16 @@ public class CheckListen extends Instrumentation {
         Bundle status=new Bundle();
         try {
             String id=getTargetContext().getPackageName();
-            if(!id.equals("com.hz.wordatlas.listenlab"))throw new Exception("Wrong package");
+            if(!id.equals("com.hz.wordatlas.listenlab2"))throw new Exception("Wrong package");
             Activity a=startActivitySync(new Intent().setClassName(id,"com.hz.wordatlas.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             until(a,"!!document.querySelector('.wa-launch')");
             js(a,"localStorage.setItem('word-atlas:settings', JSON.stringify({onboarded:true,splash:false,ambience:'off',study:{gap:300}}));location.hash='/study?id=library';location.reload()");
             until(a,"!!document.querySelector('.wa-transport .solid')");
-            until(a,"document.querySelector('.wa-hero h1').innerText==='library' && document.querySelectorAll('.wa-line').length>=4");
+            until(a,"document.querySelector('.folio h2').innerText==='library' && document.querySelectorAll('.fo-tabs button').length>=4");
             js(a,"document.querySelector('.wa-transport .solid').click()");
             until(a,"document.querySelector('.wa-dock').innerText.includes('单词 · 2/3')");
             until(a,"document.querySelector('.wa-dock').innerText.includes('词组 · 2/3')");
+            until(a,"document.querySelector('.fo-tabs [aria-pressed=true]').innerText==='搭配' && !!document.querySelector('.fo-phrase')");
             js(a,"document.querySelector('.wa-transport .solid').click()");
             Thread.sleep(600);
             if(getTargetContext().checkSelfPermission("android.permission.RECORD_AUDIO")==0)throw new Exception("Unexpected mic permission");

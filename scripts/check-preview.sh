@@ -3,17 +3,17 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 umask 077
-app=com.hz.wordatlas.listenlab
+app=com.hz.wordatlas.listenlab2
 root=$PWD
-apk="$root/WordAtlas-1.1.0-listen1.apk"
+apk="$root/WordAtlas-1.1.0-listen2.apk"
 candidate="$root/android/app/build/outputs/apk/release/app-release-unsigned.apk"
 export PATH="$ANDROID_HOME/build-tools/36.0.0:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 work="$(mktemp -d "$RUNNER_TEMP/word-atlas.XXXXXXXX")"
 cd "$work"
 aapt dump badging "$candidate" > identity
-grep -F "package: name='$app' versionCode='11' versionName='1.1.0-listen1'" identity
+grep -F "package: name='$app' versionCode='12' versionName='1.1.0-listen2'" identity
 grep -Fx "native-code: 'arm64-v8a'" identity
-grep -F '词光 · 听读版' identity | head -1 || true
+grep -F '词光 · 听读 2' identity | head -1 || true
 python3 - "$candidate" <<'PY'
 import sys,zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
@@ -65,4 +65,4 @@ timeout 180 adb shell am instrument -w test.listen/.CheckListen | tee result.log
 grep -q 'result=LISTEN_OK' result.log
 echo 'PASS Android 16 preview, local word and phrase playback with no mic permission'
 cd "$root"
-sha256sum WordAtlas-1.1.0-listen1.apk | tee WordAtlas-1.1.0-listen1.apk.sha256
+sha256sum WordAtlas-1.1.0-listen2.apk | tee WordAtlas-1.1.0-listen2.apk.sha256

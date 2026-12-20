@@ -77,13 +77,12 @@ export function Today() {
   return (
     <div className="page today">
       <header className="greet">
+        <button className="wa-launch" onClick={()=>go({page:"study"})}><Headphones size={17}/> 随身听</button>
         <p className="eyebrow">
           {now.getMonth() + 1}月{now.getDate()}日 · 星期{"日一二三四五六"[now.getDay()]}
         </p>
         <h1 className="display">{greeting(now.getHours())}，探索者。</h1>
       </header>
-
-      <button className="wa-launch" onClick={()=>go({page:"study"})}><Headphones size={24}/><span>随身听 · 单词与词组<small>纯听　跟读　自由练习</small></span><ArrowRight size={19}/></button>
       <section className={`journey ${total === 0 && !active ? "is-clear" : ""}`}>
         <img className="journey-art" src={`${BRAND}/hero.webp`} alt="" fetchPriority="high" />
         <div className="journey-body">

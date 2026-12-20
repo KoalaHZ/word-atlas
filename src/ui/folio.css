@@ -1,0 +1,355 @@
+/* Keep the picture and controls stable while the learner pages through a word. */
+.sheet.sheet-wide:has(.folio) {
+  height: min(94dvh, 960px);
+  display: flex;
+  flex-direction: column;
+  padding-block: 14px calc(10px + env(safe-area-inset-bottom));
+  max-width: 660px;
+}
+.sheet:has(.folio) .sheet-nav {
+  margin-top: 10px;
+}
+.fo-detail .fo-meta {
+  padding-right: 42px;
+}
+.learn:has(.folio) {
+  height: 100dvh;
+}
+.learn:has(.folio) .learn-top {
+  padding-block: calc(6px + env(safe-area-inset-top)) 4px;
+}
+.learn .learn-stage:has(.intro) {
+  padding-block: 0;
+  min-height: 0;
+  max-width: 620px;
+}
+.learn .intro {
+  min-height: 0;
+}
+.intro .stage-label {
+  display: none;
+}
+.intro .learn-actions {
+  margin: 0;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+}
+.folio {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.folio button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  min-width: 40px;
+  border-radius: 50%;
+}
+.folio button[aria-pressed="true"] {
+  color: var(--terra-ink);
+}
+.fo-meta,
+.fo-controls,
+.fo-pages,
+.fo-ipa {
+  display: flex;
+  align-items: center;
+}
+.fo-meta {
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.fo-meta span + span {
+  margin-left: 8px;
+}
+.fo-meta div,
+.fo-spacer {
+  flex: 1;
+}
+.fo-meta button {
+  flex-shrink: 0;
+}
+.fo-art {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1.6;
+  min-height: 66px;
+  margin-block: 6px 10px;
+}
+.fo-art .illo {
+  width: min(100cqh, 92cqw, 360px);
+  border-radius: 10%;
+  box-shadow: var(--shadow-sm);
+}
+.fo-id {
+  text-transform: uppercase;
+  font: 600 11px/1.7 var(--serif);
+  letter-spacing: 1.8px;
+  text-align: center;
+  color: var(--ochre);
+}
+.folio h2 {
+  font: 550 36px/1.16 var(--serif);
+  letter-spacing: -0.035em;
+  text-align: center;
+  text-wrap: balance;
+}
+.fo-ipa {
+  justify-content: center;
+  gap: 2px;
+  margin: 2px 0 4px;
+}
+.folio .fo-ipa button {
+  font-size: 13px;
+  color: var(--ink-2);
+  background: transparent;
+  min-width: 38px;
+  min-height: 38px;
+  position: relative;
+}
+.folio .fo-ipa button[aria-pressed="true"] {
+  color: var(--terra-ink);
+  background: var(--terra-soft);
+}
+.fo-ipa span {
+  font-size: 17px;
+  margin-left: 7px;
+  color: var(--ink-2);
+}
+.fo-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin-top: 3px;
+}
+.folio .fo-tabs button {
+  flex: 1;
+  color: var(--ink-2);
+  font-weight: 550;
+  font-size: 15px;
+  border-radius: 0;
+  position: relative;
+  background: transparent;
+}
+.folio .fo-tabs button[aria-pressed="true"] {
+  color: var(--terra-ink);
+  font-weight: 700;
+}
+.fo-tabs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  height: 3px;
+  bottom: -1px;
+  width: 34px;
+  border-radius: 4px;
+  background: var(--terra);
+}
+.fo-page {
+  flex: 0 1 auto;
+  min-height: clamp(118px, 18dvh, 184px);
+  max-height: 234px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 4px 6px;
+  line-height: 1.5;
+  font-size: 15px;
+  color: var(--ink-2);
+  touch-action: pan-y;
+}
+.fo-page > div + div {
+  margin-top: 6px;
+}
+.fo-page [lang="en"] {
+  font: 450 19px/1.42 var(--serif);
+  color: var(--ink);
+}
+.fo-page .fo-meaning {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.fo-page .fo-phrase {
+  font-size: 23px;
+}
+.fo-page i {
+  font: 600 14px var(--sans);
+  margin-right: 4px;
+  color: var(--terra-ink);
+}
+.fo-page aside {
+  display: flex;
+  gap: 8px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+.fo-page aside svg {
+  color: var(--ochre);
+  flex: none;
+  margin-top: 5px;
+}
+.fo-links div {
+  display: flex;
+  gap: 0 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 32px;
+}
+.fo-links b {
+  font-size: 13px;
+  color: var(--ochre);
+}
+.fo-links button.link {
+  min-height: 36px;
+  font-size: 15px;
+  min-width: auto;
+  border-radius: 6px;
+}
+.fo-controls {
+  gap: 6px;
+  padding: 5px 3px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  box-shadow: var(--shadow-sm);
+}
+.fo-controls .fo-pages {
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.fo-controls button {
+  min-width: 40px;
+  flex: none;
+}
+.fo-controls button.fo-listen,
+.fo-controls button.fo-mic {
+  width: 46px;
+  height: 46px;
+}
+.fo-controls .fo-listen {
+  color: var(--sage-ink);
+  background: var(--sage-soft);
+}
+.fo-controls .fo-mic {
+  background: var(--terra-soft);
+  color: var(--terra-ink);
+}
+.fo-controls b,
+.fo-feedback,
+.fo-stats {
+  font-size: 13px;
+  color: var(--sage-ink);
+  text-align: center;
+}
+.fo-controls b {
+  white-space: nowrap;
+}
+.fo-feedback,
+.fo-stats {
+  margin-top: 5px;
+}
+@media (max-height: 740px) {
+  .fo-art {
+    margin-block: 2px 4px;
+  }
+  .fo-id {
+    display: none;
+  }
+  .fo-page {
+    padding-top: 8px;
+  }
+  .fo-page [lang="en"] {
+    font-size: 17px;
+  }
+  .fo-ipa {
+    margin: 0;
+  }
+  .fo-tabs {
+    margin-top: 0;
+  }
+}
+@media (max-width: 380px) {
+  .fo-controls {
+    gap: 2px;
+  }
+  .fo-controls .fo-pages button {
+    min-width: 32px;
+  }
+  .fo-controls button.fo-listen,
+  .fo-controls button.fo-mic {
+    width: 42px;
+    height: 42px;
+  }
+  .fo-meta span + span {
+    margin-left: 4px;
+  }
+  .fo-meta button {
+    min-width: 36px;
+  }
+}
+@media (max-height: 570px) {
+  .folio {
+    min-height: 410px;
+  }
+  .fo-art,
+  .fo-stats {
+    display: none;
+  }
+}
+
+.fo-page mark {
+  background: var(--ochre-soft);
+  color: var(--ink);
+  font-weight: 650;
+  border-radius: 4px;
+}
+@media (max-height: 740px) {
+  .fo-page {
+    font-size: 14px;
+    line-height: 1.38;
+    padding-block: 6px;
+  }
+  .fo-page [lang="en"] {
+    line-height: 1.28;
+  }
+  .fo-page > div + div {
+    margin-top: 4px;
+  }
+}
+@media (max-height: 670px) {
+  .fo-art {
+    min-height: 42px;
+  }
+  .fo-stats {
+    display: none;
+  }
+  .wa-session .wa-modes button {
+    min-height: 34px;
+  }
+  .wa-session .wa-head {
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 385px) {
+  .fo-controls.has-take {
+    gap: 0;
+    padding-inline: 0;
+  }
+  .fo-controls.has-take .fo-pages {
+    font-size: 12px;
+    word-spacing: -2px;
+  }
+  .fo-controls.has-take button {
+    min-width: 34px;
+  }
+  .fo-controls.has-take b {
+    font-size: 12px;
+  }
+}

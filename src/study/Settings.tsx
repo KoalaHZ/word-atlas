@@ -43,7 +43,7 @@ export function Settings({ close }: { close: () => void }) {
       {count("phrases", "词组播放")}
       {count("echoes", "词组跟读", 0)}
       {count("examples", "日常例句播放", 0)}
-      <p>听与读交替进行。例句只在你点「练发音」时录音，音频只用于本机当次练习。评分供参考，短词和口音差异可能影响判断。</p>
+      <p>例句按需跟读。录音仅用于本机当次练习，评分供参考。</p>
       <h3>随身听</h3>
       <label>
         释义播放

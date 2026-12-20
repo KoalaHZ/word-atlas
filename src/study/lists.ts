@@ -60,7 +60,7 @@ export function playlist(a: Atlas, p: Progress, s: Settings, source: string): It
   return [...new Set(ids)].filter((id) => a.byId.has(id)).map((id) => ({ id }));
 }
 export function allLines(e: Entry, s: Plan): Line[] {
-  const main = lines(e, { ...s, limit: 10, examples: s.examples || 1 });
+  const main = lines(e, { ...s, limit: e.col.length, examples: s.examples || 1 });
   if (e.ex[1])
     main.push({ kind: "example", text: e.ex[1].en, zh: e.ex[1].zh, key: keyFor(e.id, "#1"), clip: "ex2", count: s.examples || 1, read: 0 });
   return main;

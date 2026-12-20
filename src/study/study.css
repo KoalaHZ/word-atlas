@@ -1,4 +1,3 @@
-.wa-launch,
 .wa-link {
   display: flex;
   gap: 14px;
@@ -12,7 +11,6 @@
   margin-bottom: 18px;
   box-shadow: var(--shadow-sm);
 }
-.wa-launch span,
 .wa-link span {
   flex: 1;
   text-align: left;
@@ -20,7 +18,6 @@
   font-size: 17px;
   font-weight: 650;
 }
-.wa-launch small,
 .wa small {
   display: block;
   font-size: 13px;
@@ -50,12 +47,9 @@
   opacity: 0.38;
 }
 .wa-head,
-.wa-top,
 .wa-row,
 .wa-pair,
-.wa-tools,
 .wa-transport,
-.wa-hero,
 .wa-settings label,
 .study-feedback {
   display: flex;
@@ -68,7 +62,6 @@
   padding-bottom: 12px;
 }
 .wa-head button,
-.wa-top button,
 .wa-pair > button:last-child,
 .wa-transport > button {
   min-width: 42px;
@@ -98,8 +91,6 @@
   box-shadow: var(--shadow-sm);
 }
 .wa-plan,
-.wa-line,
-.wa-word,
 .wa-pair,
 .wa-work button {
   background: var(--card);
@@ -172,12 +163,10 @@
   padding: 0 18px;
 }
 .wa-plan button.solid,
-.wa button.wa-last,
-.wa-more {
+.wa button.wa-last {
   width: 100%;
 }
-.wa .wa-last,
-.wa .wa-more {
+.wa .wa-last {
   color: var(--terra-ink);
   margin-top: 6px;
 }
@@ -224,55 +213,6 @@
 .wa-pair small {
   font-family: var(--sans);
 }
-.wa-top {
-  color: var(--ink-2);
-  font-size: 13px;
-}
-.wa-top span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.wa-hero h1 {
-  font: 550 clamp(24px, 7.8vw, 36px)/1.2 var(--serif);
-  letter-spacing: -0.8px;
-}
-.wa-hero img {
-  width: 28%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 15px;
-}
-.wa-stats {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  color: var(--sage-ink);
-  font-size: 12px;
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-  margin-top: 10px;
-}
-.wa-word,
-.wa-line {
-  padding: 8px 16px 12px;
-}
-.wa-line {
-  scroll-margin: 50px 0 160px;
-}
-.wa-line h3 {
-  font: 500 21px/1.35 var(--serif);
-}
-.wa-line .wa-top {
-  min-height: 34px;
-}
-.wa-tools {
-  justify-content: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
-.wa-tools button,
 .study-feedback button {
   font-size: 13px;
   min-height: 36px;
@@ -280,46 +220,6 @@
   background: var(--paper-2);
   padding: 0 12px;
   white-space: nowrap;
-}
-.wa-tools button:nth-child(2) {
-  color: var(--terra-ink);
-  background: var(--terra-soft);
-}
-.wa-current {
-  border-color: var(--ochre);
-  background: color-mix(in oklab, var(--card), var(--ochre-soft) 45%);
-}
-.wa-lines {
-  padding-bottom: 175px;
-}
-.wa-dock {
-  position: fixed;
-  z-index: 30;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(100%, 620px);
-  padding: 10px 20px calc(14px + env(safe-area-inset-bottom));
-  border-radius: 24px 24px 0 0;
-  background: var(--card);
-  box-shadow: 0 -12px 30px -16px #1117;
-  text-align: center;
-  border-top: 1px solid var(--line);
-}
-.wa-dock p {
-  font-size: 13px;
-  margin: 2px 0 9px;
-  max-height: 76px;
-  overflow: auto;
-}
-.wa-dock strong {
-  color: var(--sage-ink);
-}
-.wa-dock p[role="alert"] {
-  color: var(--terra-ink);
-}
-.wa-transport .solid {
-  flex: 1;
 }
 .study-feedback {
   grid-column: 1/-1;
@@ -331,9 +231,7 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.study-open {
-  margin: 14px 0;
-}
+
 @media (max-width: 370px) {
   .wa {
     padding-inline: 10px;
@@ -341,7 +239,69 @@
   .wa-work button {
     padding: 11px;
   }
-  .wa-tools button {
-    padding: 0 9px;
-  }
+}
+.greet {
+  position: relative;
+}
+.greet .wa-launch {
+  position: absolute;
+  right: 0;
+  top: -12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--terra-ink);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0 12px;
+  height: 39px;
+  background: var(--terra-soft);
+  border-radius: 24px;
+}
+.wa.wa-session {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-block: calc(4px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-bottom));
+}
+.wa-session .wa-head {
+  padding: 0 0 4px;
+}
+.wa-session .wa-head small {
+  display: inline;
+  margin-left: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.wa-session .wa-modes {
+  margin-bottom: 4px;
+  padding: 3px;
+}
+.wa-session .wa-modes button {
+  min-height: 38px;
+}
+.wa-dock {
+  text-align: center;
+}
+.wa-dock p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sage-ink);
+}
+.wa-dock p[role="alert"] {
+  color: var(--terra-ink);
+}
+.wa-dock p[role="status"] {
+  min-height: 20px;
+}
+.wa-dock .wa-transport {
+  justify-content: center;
+  gap: clamp(20px, 12vw, 58px);
+  margin-top: 4px;
+}
+.wa-transport button.solid {
+  border-radius: 32px;
+  width: 72px;
+  background: var(--ink);
+  color: var(--paper);
 }

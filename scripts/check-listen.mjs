@@ -45,7 +45,9 @@ try {
       window.Capacitor = {
         PluginHeaders: ["AtlasStudy", "AtlasVoice"].map((name) => ({
           name,
-          methods: "speak record permit queue stop cancel addListener removeListener".split(" ").map((name) => ({ name, rtype: "promise" })),
+          methods: "speak record permit queue stop cancel addListener removeListener"
+            .split(" ")
+            .map((name) => ({ name, rtype: "promise" })),
         })),
         nativePromise: async (_, method, opts) => {
           window.calls.push([method, opts]);
@@ -96,9 +98,35 @@ try {
   await p.waitForFunction(() => /分/.test(document.querySelector(".wa-dock strong")?.innerText || ""), undefined, { timeout: 45000 });
   console.log("worker", await p.innerText(".wa-dock"));
   await button("暂停").click();
-  await p.locator(".wa-line").nth(1).getByRole("button", { name: "收藏词组" }).click();
+  await button("搭配").click();
+  await button("收藏词组").click();
+  await button("下一条").click();
+  assert.match(await p.innerText(".fo-page"), /complete the acquisition/);
+  await button("例句").click();
+  await button("下一条").click();
+  assert.match(await p.innerText(".fo-page"), /雅思/);
+  for (const [width, height] of [
+    [320, 640],
+    [360, 740],
+    [412, 915],
+  ]) {
+    await p.setViewportSize({ width, height });
+    assert.ok(
+      await p.evaluate(
+        () =>
+          document.documentElement.scrollHeight <= innerHeight &&
+          [".fo-page", ".fo-controls"].every((selector) => {
+            const el = document.querySelector(selector);
+            return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
+          }) &&
+          document.querySelector(".wa-transport").getBoundingClientRect().bottom <= innerHeight,
+      ),
+    );
+  }
+  await button("用法").click();
+  await button("释义").click();
   await p.click('[aria-label="下一词"]');
-  assert.equal(await p.innerText(".wa-hero h1"), "liability");
+  assert.equal(await p.innerText(".folio h2"), "liability");
   await button("纯听").click();
   await button("返回").click();
   await p.click(".wa-link");
@@ -106,9 +134,12 @@ try {
   await p.waitForSelector(".wa-pair");
   await button("只看收藏").click();
   assert.equal(await p.locator(".wa-pair").count(), 1);
+  await p.locator(".wa-pair button").first().click();
+  await p.waitForSelector(".fo-phrase");
+  assert.equal(await p.innerText(".fo-phrase"), "proposed acquisition");
   await p.goto(base + "/#/study?id=ship");
-  await p.waitForSelector(".wa-hero");
-  await p.locator(".wa-line").first().getByText("练发音").click();
+  await p.waitForSelector(".folio");
+  await button("跟读评分").click();
   await p.waitForFunction(() => document.querySelector(".wa-dock")?.innerText.includes("混淆"), undefined, { timeout: 45000 });
   console.log(await p.innerText(".wa-dock"));
   await p.waitForTimeout(400);

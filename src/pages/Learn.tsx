@@ -411,7 +411,7 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
       for (const line of lines(entry, study, true)) {
         for (let n = 1; n <= line.count; n++) {
           if (!active) return;
-          setLabel({ word: "单词", example: "例句", phrase: "词组", zh: "释义" }[line.kind] + " " + n + "/" + line.count + " · " + line.text);
+          setLabel({ word: "单词", example: "例句", phrase: "词组", zh: "释义" }[line.kind] + " " + n + "/" + line.count + (line.kind==="phrase"?" · "+line.text:""));
           const url = line.kind === "word" ? atlas.audio(entry, accent) : line.clip ? atlas.audio(entry, line.clip) : null;
           const status = await play(url, line.text, accent, study.speed);
           if (!active || status === "stopped") return;
@@ -458,12 +458,12 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
         </div>
         <div className="study-feedback">
           <span>{label || "准备播放"}</span>
-          <button type="button" onClick={() => again((v) => v + 1)}>
-            再听一遍
+          <button type="button" aria-label="再听一遍" onClick={() => again((v) => v + 1)}>
+            <RotateCcw size={18}/>
           </button>
         </div>
         <button ref={btn} className={`btn btn-xl ${correct ? "btn-sage" : "btn-terra"}`} onClick={onNext}>
-          跳过播放，继续 <ArrowRight size={20} />
+          继续 <ArrowRight size={20} />
         </button>
       </div>
     </div>
