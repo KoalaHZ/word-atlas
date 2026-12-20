@@ -44,7 +44,7 @@ aapt2 link -I "$jar" --manifest AndroidManifest.xml -o base.apk
 zip -q -0 base.apk classes.dex
 zipalign -f 4 base.apk test.apk
 export PREVIEW_PASS="$(openssl rand -hex 24)"
-keytool -genkeypair -keystore listen.p12 -storetype PKCS12 -storepass:env PREVIEW_PASS -keyalg RSA -keysize 3072 -validity 3650 -alias preview -dname "CN=Word Atlas Listen Lab 1 Preview"
+keytool -genkeypair -keystore listen.p12 -storetype PKCS12 -storepass:env PREVIEW_PASS -keyalg RSA -keysize 3072 -validity 3650 -alias preview -dname "CN=Word Atlas Listen Lab 2 Preview"
 sign() {
   apksigner sign --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --ks listen.p12 --ks-pass env:PREVIEW_PASS --out "$2" "$1"
 }
@@ -61,7 +61,7 @@ timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\
 adb shell wm dismiss-keyguard
 adb install --no-incremental "$apk"
 adb install --no-incremental signed-test.apk
-timeout 180 adb shell am instrument -w test.listen/.CheckListen | tee result.log
+timeout 280 adb shell am instrument -w test.listen/.CheckListen | tee result.log
 grep -q 'result=LISTEN_OK' result.log
 echo 'PASS Android 16 preview, local word and phrase playback with no mic permission'
 cd "$root"

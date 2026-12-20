@@ -28,8 +28,17 @@ public class CheckListen extends Instrumentation {
         return q.poll(10,TimeUnit.SECONDS);
     }
     private void until(Activity a,String code)throws Exception{
-        for(int i=0;i<90;i++){
-            if("true".equals(js(a,code)))return;
+        long start=android.os.SystemClock.elapsedRealtime();
+        // The release is ARM64. Cold synthesis on an x86 CI host can take longer
+        // than the previous 36 s probe. Keep the app's 60 s audio watchdog intact.
+        while(android.os.SystemClock.elapsedRealtime()-start < 75000){
+            if("true".equals(js(a,code))){
+                Bundle timing=new Bundle();
+                timing.putString("wait_ms",String.valueOf(android.os.SystemClock.elapsedRealtime()-start));
+                timing.putString("check",code);
+                sendStatus(1,timing);
+                return;
+            }
             Thread.sleep(400);
         }
         throw new Exception(code+" "+js(a,"document.body.innerText.slice(-350)"));
@@ -46,8 +55,8 @@ public class CheckListen extends Instrumentation {
             until(a,"document.querySelector('.folio h2').innerText==='library' && document.querySelectorAll('.fo-tabs button').length>=4");
             js(a,"document.querySelector('.wa-transport .solid').click()");
             until(a,"document.querySelector('.wa-dock').innerText.includes('单词 · 2/3')");
-            until(a,"document.querySelector('.wa-dock').innerText.includes('词组 · 2/3')");
             until(a,"document.querySelector('.fo-tabs [aria-pressed=true]').innerText==='搭配' && !!document.querySelector('.fo-phrase')");
+            until(a,"document.querySelector('.wa-dock').innerText.includes('词组 · 2/3')");
             js(a,"document.querySelector('.wa-transport .solid').click()");
             Thread.sleep(600);
             if(getTargetContext().checkSelfPermission("android.permission.RECORD_AUDIO")==0)throw new Exception("Unexpected mic permission");
