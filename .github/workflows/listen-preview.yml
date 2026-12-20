@@ -65,7 +65,7 @@ jobs:
                       p.write_text(s.replace('mavenCentral()', "maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }"))
           PY
           bash gradlew :app:assembleRelease --no-daemon
-      - name: Sign preview and time offline playback on Android 16 without microphone access
+      - name: Verify the signed APK, offline playlist and phrase group controls on Android 16
         run: |
           set -euo pipefail
           sudo setfacl -m u:"$(id -un)":rw /dev/kvm
