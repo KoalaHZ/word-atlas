@@ -20,3 +20,5 @@ output/
 keystore.properties
 signing.properties
 *.idsig
+
+/public/pronunciation/

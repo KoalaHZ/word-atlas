@@ -27,6 +27,11 @@ import java.util.concurrent.Executors;
  * build time by scripts/fetch-voices.sh); espeak-ng-data is copied to app storage on first use.
  */
 public class PiperTts {
+    private static PiperTts shared;
+    static synchronized PiperTts get(Context ctx){
+        if(shared==null)shared=new PiperTts(ctx.getApplicationContext());
+        return shared;
+    }
 
     private static final String MODELS = "models";
     private static final String ESPEAK_VERSION = "espeak-1";

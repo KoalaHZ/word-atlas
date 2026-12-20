@@ -1,3 +1,5 @@
+import {lines} from "../study/plan";
+import {splitPair} from "../lib/text";
 import { ArrowRight, Check, Lightbulb, RotateCcw, Share2, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
@@ -124,7 +126,10 @@ function Intro({ step }: { step: Step }) {
 const KIND_LABEL: Record<QuizKind, string> = {
   meaning: "它是什么意思？",
   picture: "看图，补全这句话",
-  listen: "听，是哪个词？",
+  listen: "听单词，选中文意思",
+  reverse: "看中文，选单词",
+  pair: "根据搭配和中文，选出单词",
+  hearPair:"听搭配，选核心词的意思",
   spell: "拼出这个词",
 };
 
@@ -149,7 +154,7 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
       }
       if (settings.sfx) void cue(correct ? "correct" : "wrong");
       answer(atlas, step, correct, gradeFor(step.kind, correct, ms, hints > 0), value);
-      if (entry) void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
+
     },
     [pending, elapsed, settings, atlas, step, hints, entry],
   );
@@ -159,9 +164,17 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
     advance(elapsed());
   }, [elapsed]);
 
-  useEffect(() => {
-    if (step.kind === "listen" && entry && !pending) void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
-  }, [step.kind, entry, atlas, settings.accent, pending]);
+  const hearPair=step.kind==="hearPair";
+  const listening=step.kind==="listen"||hearPair;
+  const zhOptions=listening||step.kind==="meaning";
+  const phrase=splitPair(entry?.col[0]||"");
+  const prompt=hearPair?phrase.en:entry?.w;
+  const recording=!hearPair&&entry?atlas.audio(entry,settings.accent):null;
+  useEffect(()=>{
+    if(!listening||!prompt||pending)return;
+    const timer=setTimeout(()=>void play(recording,prompt,settings.accent),100);
+    return ()=>clearTimeout(timer);
+  },[listening,prompt,recording,pending,settings.accent]);
 
   const keys: Record<string, () => void> = {};
   if (pending) {
@@ -209,13 +222,16 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
             {sentence && pending && <p className="cloze-zh">{entry.ex[0].zh}</p>}
           </div>
         )}
-        {step.kind === "listen" && (
+        {step.kind==="reverse" && <p className="cloze">{ref.zh}</p>}
+        {step.kind==="pair" && <div className="prompt-picture"><p className="cloze">{phrase.zh}</p>
+        <p className="cloze">{(()=>{const part=gap(phrase.en,entry.w);return part?<>{part.before}<b className="blank">{pending?part.hidden:"　　　"}</b>{part.after}</>:pending?phrase.en:ref.zh})()}</p></div>}
+        {listening && (
           <div className="prompt-listen">
-            <button className="listen-orb" onClick={() => play(atlas.audio(entry, settings.accent), entry.w, settings.accent)} aria-label="再听一遍">
+            <button className="listen-orb" disabled={!!pending} onClick={() => play(recording, prompt!, settings.accent)} aria-label="再听一遍">
               <Volume2 size={40} strokeWidth={1.6} />
               <span />
             </button>
-            <button className="link" onClick={() => play(atlas.audio(entry, settings.accent), entry.w, settings.accent, 0.7)}>
+            <button className="link" disabled={!!pending} onClick={() => play(recording, prompt!, settings.accent, 0.7)}>
               慢速再听
             </button>
           </div>
@@ -226,7 +242,7 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
       {step.kind === "spell" ? (
         <SpellInput entry={entry} pending={pending} hints={hints} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, normalize(v) === normalize(entry.w))} />
       ) : (
-        <ul className={`options ${step.kind === "meaning" ? "options-zh" : "options-en"}`}>
+        <ul className={`options ${zhOptions ? "options-zh" : "options-en"}`}>
           {options.map((o, i) => {
             const isAnswer = o.id === ref.id;
             const chosen = pending?.value === o.id;
@@ -235,7 +251,7 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
               <li key={o.id}>
                 <button className={`option ${cls}`} data-option={o.id} onClick={() => submit(o.id, isAnswer)} disabled={!!pending}>
                   <kbd>{i + 1}</kbd>
-                  <span lang={step.kind === "meaning" ? "zh" : "en"}>{step.kind === "meaning" ? o.zh : o.word}</span>
+                  <span lang={zhOptions ? "zh" : "en"}>{zhOptions ? o.zh : o.word}</span>
                   {pending && isAnswer && <Check size={20} className="option-mark" />}
                   {pending && chosen && !isAnswer && <X size={20} className="option-mark" />}
                 </button>
@@ -335,6 +351,29 @@ function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry;
 function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRef; correct: boolean; onNext: () => void }) {
   const atlas = useAtlas();
   const btn = useRef<HTMLButtonElement>(null);
+  const {study,accent}=useStore(s=>s.settings);
+  const [replay,again]=useState(0);
+  const [label,setLabel]=useState("");
+  const nextRef=useRef(onNext);
+  nextRef.current=onNext;
+  useEffect(()=>{
+    let active=true;
+    const timer=setTimeout(async()=>{
+      for(const line of lines(entry,study,true)){
+        for(let n=1;n<=line.count;n++){
+          if(!active)return;
+          setLabel(({word:"单词",example:"例句",phrase:"词组",zh:"释义"})[line.kind]+" "+n+"/"+line.count+" · "+line.text);
+          const url=line.kind==="word"?atlas.audio(entry,accent):line.clip?atlas.audio(entry,line.clip):null;
+          const status=await play(url,line.text,accent,study.speed);
+          if(!active||status==="stopped")return;
+          if(status==="unsupported"){setLabel("声音不可用，可重播或继续");return}
+          await new Promise(r=>setTimeout(r,study.gap));
+        }
+      }
+      if(active){setLabel("播放完毕");if(study.autoNext)nextRef.current()}
+    },300);
+    return ()=>{active=false;clearTimeout(timer);stopAudio()};
+  },[entry,atlas,study,accent,replay]);
   useEffect(() => btn.current?.focus({ preventScroll: true }), []);
   return (
     <div className={`feedback ${correct ? "is-right" : "is-wrong"}`} role="status">
@@ -358,8 +397,9 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
             </p>
           )}
         </div>
+        <div className="study-feedback"><span>{label||"准备播放"}</span><button type="button" onClick={()=>again(v=>v+1)}>再听一遍</button></div>
         <button ref={btn} className={`btn btn-xl ${correct ? "btn-sage" : "btn-terra"}`} onClick={onNext}>
-          继续 <ArrowRight size={20} />
+          跳过播放，继续 <ArrowRight size={20} />
         </button>
       </div>
     </div>

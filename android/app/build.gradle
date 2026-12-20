@@ -12,6 +12,11 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.hz.wordatlas"
+        if (System.getenv("ATLAS_PREVIEW") == "1") {
+            applicationIdSuffix ".listenlab"
+            resValue "string", "preview_title", "词光 · 听读版"
+            manifestPlaceholders = [atlasTitle:"@string/preview_title"]
+        } else { manifestPlaceholders = [atlasTitle:"@string/app_name"] }
         minSdkVersion rootProject.ext.minSdkVersion
         // An upgrade also requires a trusted signing certificate or supported rotation.
         versionCode((System.getenv("APP_VERSION_CODE") ?: "1").toInteger())

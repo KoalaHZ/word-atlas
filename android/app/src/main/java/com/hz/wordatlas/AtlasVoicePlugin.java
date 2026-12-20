@@ -27,7 +27,7 @@ public class AtlasVoicePlugin extends Plugin {
 
     @Override
     public void load() {
-        piper = new PiperTts(getContext());
+        piper = PiperTts.get(getContext());
         if (piper.available()) piper.warmUp();
         else piper = null;
         tts = new TextToSpeech(getContext(), status -> {

@@ -7,7 +7,7 @@ import { toggleBookmark, useStore } from "../store/store";
 import { Illustration } from "./Illustration";
 import { Speak } from "./Speak";
 import { shareWord } from "./share";
-import { openWord } from "../lib/router";
+import { go,openWord } from "../lib/router";
 
 export function Highlight({ text, word }: { text: string; word: string }) {
   const parts = splitHighlight(text, word);
@@ -115,24 +115,7 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
           ))}
         </ol>
 
-        {entry.ex.length > 0 && (
-          <section className="block">
-            <h3 className="eyebrow">例句</h3>
-            <ul className="examples">
-              {entry.ex.map((x, i) => (
-                <li key={i}>
-                  {entry.ex.length > 1 && <span className={`ex-tag ${i ? "is-ielts" : ""}`}>{i ? "雅思语境" : "日常"}</span>}
-                  <p className="ex-en" lang="en">
-                    <Highlight text={x.en} word={entry.w} />
-                    <Speak url={exUrls[i] ?? null} text={x.en} accent={i === 1 && exUrls[1] ? "us" : accent} size="sm" className="ex-speak" />
-                  </p>
-                  <p className="ex-zh">{x.zh}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
+        <button className="btn btn-primary study-open" onClick={()=>go({page:"study",id:entry.id})}>单词与搭配 · 听读练习</button>
         {entry.col.length > 0 && (
           <section className="block">
             <h3 className="eyebrow">常用搭配</h3>
@@ -149,6 +132,25 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
                   </li>
                 );
               })}
+            </ul>
+          </section>
+        )}
+
+        {entry.ex.length > 0 && (
+          <section className="block">
+            <h3 className="eyebrow">例句</h3>
+            <ul className="examples">
+              {entry.ex.map((x, i) => (
+                <li key={i}>
+                  {entry.ex.length > 1 && <span className={`ex-tag ${i ? "is-ielts" : ""}`}>{i ? "雅思语境" : "日常"}</span>}
+                  <p className="ex-en" lang="en">
+                    <Highlight text={x.en} word={entry.w} />
+                    <Speak url={exUrls[i] ?? null} text={x.en} accent={i === 1 && exUrls[1] ? "us" : accent} size="sm" className="ex-speak" />
+                  </p>
+                  <p className="ex-zh">{x.zh}</p>
+                  <button className="link" onClick={()=>go({page:"study",id:entry.id,line:"#"+i})}>练习这句发音</button>
+                </li>
+              ))}
             </ul>
           </section>
         )}

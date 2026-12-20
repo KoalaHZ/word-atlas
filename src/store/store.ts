@@ -1,9 +1,10 @@
+import {cleanBook, cleanPlan, defaults, type Plan, type RecordBook} from "../study/plan";
 import { replaceLocal } from "../lib/replaceLocal";
 import { useSyncExternalStore } from "react";
 import type { Accent } from "../atlas/types";
 import type { CardState, Grade } from "./srs";
 
-export type QuizKind = "meaning" | "picture" | "listen" | "spell";
+export type QuizKind = "reverse" | "pair" | "hearPair" | "meaning" | "picture" | "listen" | "spell";
 export type Step = { id: string; kind: "intro" } | { id: string; kind: QuizKind; retry?: boolean; options?: string[] };
 
 export interface ActiveSession {
@@ -36,6 +37,7 @@ export interface TypingRound {
 }
 
 export interface Progress {
+  oral?:RecordBook;
   version: 2;
   datasetId: string;
   cards: Record<string, CardState>;
@@ -48,6 +50,7 @@ export interface Progress {
 }
 
 export interface Settings {
+  study: Plan;
   accent: Accent;
   autoplay: boolean;
   dailyNew: number;
@@ -64,6 +67,7 @@ export interface Settings {
 }
 
 export const defaultSettings: Settings = {
+  study:defaults,
   accent: "uk",
   autoplay: true,
   dailyNew: 10,
@@ -138,6 +142,7 @@ function validCard(v: unknown): v is CardState {
 export function sanitizeProgress(v: unknown, datasetId: string): Progress {
   const out = emptyProgress(datasetId);
   if (!isObj(v) || v.version !== 2) return out;
+  if(v.oral)out.oral=cleanBook(v.oral);
   if (isObj(v.cards)) for (const [k, c] of Object.entries(v.cards)) if (validCard(c)) out.cards[k] = c;
   if (Array.isArray(v.bookmarks)) out.bookmarks = v.bookmarks.filter((x): x is string => typeof x === "string").slice(0, 20000);
   if (Array.isArray(v.mistakes)) out.mistakes = v.mistakes.filter((x): x is string => typeof x === "string").slice(0, 300);
@@ -161,6 +166,7 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
 export function sanitizeSettings(v: unknown): Settings {
   const s = { ...defaultSettings };
   if (!isObj(v)) return s;
+  s.study=cleanPlan(v.study);
   if (v.accent === "uk" || v.accent === "us") s.accent = v.accent;
   if (typeof v.autoplay === "boolean") s.autoplay = v.autoplay;
   if (num(v.dailyNew, 0, 100)) s.dailyNew = Math.round(v.dailyNew as number);
@@ -319,7 +325,8 @@ export function importBackup(text: string, confirmReplace?: (summary: string) =>
   if (count !== Object.keys(v.cards).length || Object.keys(progress.days).length !== Object.keys(v.days).length ||
       progress.bookmarks.length !== v.bookmarks.length || progress.typing.length !== v.typing.length ||
       progress.mistakes.length !== v.mistakes.length) return bad;
-  if (!count && !progress.bookmarks.length && !progress.typing.length && !progress.mistakes.length && !Object.keys(progress.days).length)
+  if (v.oral!==undefined && (!isObj(v.oral)||Object.keys(v.oral).length!==Object.keys(progress.oral??{}).length))return bad;
+  if (!count && !Object.keys(progress.oral??{}).length && !progress.bookmarks.length && !progress.typing.length && !progress.mistakes.length && !Object.keys(progress.days).length)
     return { ok: false, error: "备份中没有学习记录。" };
   const settings = { ...sanitizeSettings(data.settings), dataset: state.settings.dataset, onboarded: true };
   if (loadedId !== id) return { ok: false, error: "请等词库加载完成后再恢复。" };

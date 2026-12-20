@@ -4,6 +4,7 @@ import { transition } from "./motion";
 export type Route =
   | { page: "today" }
   | { page: "atlas"; topic?: string; level?: string; q?: string; view?: string }
+  | { page: "study"; id?:string; line?:string }
   | { page: "learn" }
   | { page: "practice" }
   | { page: "me" }
@@ -23,6 +24,7 @@ function parse(hash: string): Location {
   let route: Route = { page: "today" };
   if (seg[0] === "atlas")
     route = { page: "atlas", topic: params.get("topic") || undefined, level: params.get("level") || undefined, q: params.get("q") || undefined, view: params.get("view") || undefined };
+  else if(seg[0]==="study")route={page:"study",id:params.get("id")||undefined,line:params.get("line")||undefined};
   else if (seg[0] === "learn") route = { page: "learn" };
   else if (seg[0] === "practice") route = { page: "practice" };
   else if (seg[0] === "me") route = { page: "me" };
@@ -39,6 +41,7 @@ export function href(route: Route, word?: string | null) {
     if (route.q) params.set("q", route.q);
     if (route.view) params.set("view", route.view);
   }
+  if(route.page==="study"){if(route.id)params.set("id",route.id);if(route.line)params.set("line",route.line);}
   if (word) params.set("w", word);
   const q = params.toString();
   return `#/${route.page === "today" ? "" : route.page}${q ? `?${q}` : ""}`;

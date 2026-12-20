@@ -1,3 +1,4 @@
+import business from "../study/business.json";
 import type { Atlas, Entry, IndexRow, WordRef } from "./types";
 import { MEDIA } from "./types";
 
@@ -42,7 +43,11 @@ export async function loadOpenAtlas(): Promise<Atlas> {
           if (!r.ok) throw new Error(`词条加载失败（${r.status}）`);
           return r.json() as Promise<Entry[]>;
         })
-        .then((list) => list.forEach((e) => cache.set(e.id, e)))
+        .then((list) => list.forEach((e) => {
+          const extras=Object.hasOwn(business,e.id)?business[e.id as keyof typeof business]:[];
+          e.col=[...new Map([...extras,...e.col].map(c=>[c.split("｜")[0],c])).values()];
+          cache.set(e.id, e);
+        }))
         .catch((e) => {
           pending.delete(n);
           throw e;

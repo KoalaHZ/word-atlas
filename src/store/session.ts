@@ -1,3 +1,5 @@
+import {quizType,keyFor} from "../study/plan";
+import {splitPair} from "../lib/text";
 import type { Atlas, WordRef } from "../atlas/types";
 import { MEDIA } from "../atlas/types";
 import { hashSeed, normalize, shuffle } from "../lib/text";
@@ -37,18 +39,6 @@ export function todayPlan(atlas: Atlas, p: Progress, s: Settings) {
   return { due, fresh, minutes: Math.max(1, Math.round(due.length * 0.25 + fresh.length * 0.9)) };
 }
 
-function quizKind(ref: WordRef, p: Progress, s: Settings, salt: number): QuizKind {
-  const c = p.cards[ref.id];
-  const hasImg = !!(ref.media & MEDIA.img);
-  const roll = hashSeed(ref.id + salt) % 100;
-  if (!c || c.s < 2) {
-    if (hasImg && roll < 45) return "picture";
-    return roll < 80 ? "meaning" : "listen";
-  }
-  if (s.spell && (c.s >= 4 || roll < 35)) return roll < 75 ? "spell" : hasImg ? "picture" : "listen";
-  return roll < 50 ? "listen" : hasImg ? "picture" : "meaning";
-}
-
 /** Distinct meaning segments of a zh gloss (senses and sub-meanings), with pos tags stripped. */
 function senses(zh: string): Set<string> {
   return new Set(zh.split(/[｜|；;，,]/).map((s) => normalize(s.trim().replace(/^[a-z.]+\s*/, ""))).filter(Boolean));
@@ -79,7 +69,7 @@ export function distractors(atlas: Atlas, ref: WordRef, kind: QuizKind, seed: nu
   const seen = new Set<string>();
   const picks: string[] = [];
   for (const [, w] of scored) {
-    const keys = kind === "meaning" ? [...senses(w.zh)] : [normalize(w.word)];
+    const keys = ["meaning","listen","hearPair"].includes(kind) ? [...senses(w.zh)] : [normalize(w.word)];
     if (keys.some((k) => seen.has(k))) continue;
     keys.forEach((k) => seen.add(k));
     picks.push(w.id);
@@ -96,7 +86,7 @@ export function buildSession(atlas: Atlas, p: Progress, s: Settings, opts?: { id
   const steps: Step[] = [];
   const quiz = (id: string, salt: number): Step => {
     const ref = atlas.byId.get(id)!;
-    const kind = quizKind(ref, p, s, seed + salt);
+    const kind = quizType(hashSeed(id+(seed+salt))%100,s.spell,!!(ref.media&MEDIA.img),(p.cards[id]?.s??0)>=2,atlas.kind==="open");
     return { id, kind, options: kind === "spell" ? undefined : distractors(atlas, ref, kind, seed + salt) };
   };
   // Reviews first while attention is fresh, then new words in small groups:
@@ -125,12 +115,17 @@ export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: b
   const { settings } = store.get();
   store.progress((p) => {
     const sess = p.session;
-    if (!sess) return p;
+    if (!sess || sess.pending || sess.steps[sess.index]?.id!==step.id) return p;
     let next: Progress = { ...p, session: { ...sess, pending: { correct, value } } };
     const first = !(step.id in sess.graded) && !step.retry;
     if (first) {
+      const pair=step.kind==="pair"||step.kind==="hearPair";
+      const phrase=atlas.peek(step.id)?.col[0];
+      const key=pair&&phrase?keyFor(step.id,splitPair(phrase).en):step.id;
+      const skill=step.kind==="listen"||step.kind==="hearPair"?"heard":"understood";
       next = {
         ...next,
+        oral:{...p.oral,[key]:{...p.oral?.[key],[skill]:correct}},
         cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, Date.now(), settings.retention) },
         session: { ...next.session!, graded: { ...sess.graded, [step.id]: grade } },
         mistakes: correct ? next.mistakes : [step.id, ...next.mistakes.filter((x) => x !== step.id)].slice(0, 300),
