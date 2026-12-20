@@ -24,7 +24,7 @@ export async function loadOpenAtlas(): Promise<Atlas> {
   const words: WordRef[] = idx.words.map((r, order) => ({
     id: r[0],
     word: r[1],
-    zh: r[2],
+    zh: r[0]==="acquisition"?"n. 收购；取得；习得":r[2],
     ipa: r[3],
     cefr: r[4],
     topic: r[5],
@@ -44,6 +44,7 @@ export async function loadOpenAtlas(): Promise<Atlas> {
           return r.json() as Promise<Entry[]>;
         })
         .then((list) => list.forEach((e) => {
+          if(e.id==="acquisition" && e.senses[1]?.zh.includes("收购"))e.senses.unshift(e.senses.splice(1,1)[0]);
           const extras=Object.hasOwn(business,e.id)?business[e.id as keyof typeof business]:[];
           e.col=[...new Map([...extras,...e.col].map(c=>[c.split("｜")[0],c])).values()];
           cache.set(e.id, e);

@@ -1,3 +1,4 @@
+import {Study} from "./study/Study";
 import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
@@ -97,7 +98,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   const theme = useStore((s) => s.settings.theme);
   const [palette, setPalette] = useState(false);
   const [splash, setSplash] = useState(shouldShowSplash);
-  const focus = route.page === "learn";
+  const focus = route.page === "learn"||route.page==="study";
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -154,6 +155,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
 
       <main className="main" id="main">
         {route.page === "today" && <Today />}
+        {route.page==="study"&&<Study key={route.id} id={route.id} line={route.line}/>}
         {route.page === "atlas" && <AtlasPage route={route} />}
         {route.page === "learn" && <Learn />}
         {route.page === "practice" && <Practice />}
@@ -190,7 +192,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
       {!onboarded && route.page !== "about" && !splash && <Onboarding />}
       {splash && <Splash onDone={() => setSplash(false)} />}
       <Toasts />
-      <AmbienceController />
+      {route.page!=="study"&&<AmbienceController />}
     </div>
   );
 }

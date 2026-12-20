@@ -5,7 +5,8 @@ import { duck } from "./sound";
  * In the Android app the WebView has no speechSynthesis, so text without a recording
  * (IELTS examples, collocations) is read by voices bundled in the APK (offline, US and UK).
  */
-const AtlasVoice = registerPlugin<{
+export const AtlasVoice = registerPlugin<{
+  chinese(o:{text:string}):Promise<void>;
   speak(o: { text: string; accent: "uk" | "us"; rate: number }): Promise<{ engine: string }>;
   stop(): Promise<void>;
 }>("AtlasVoice");

@@ -1,0 +1,347 @@
+.wa-launch,
+.wa-link {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ochre);
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+}
+.wa-launch span,
+.wa-link span {
+  flex: 1;
+  text-align: left;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+}
+.wa-launch small,
+.wa small {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 4px;
+  font-weight: 400;
+}
+.wa {
+  max-width: 620px;
+  margin: auto;
+  overflow-wrap: anywhere;
+  padding: calc(10px + env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom));
+  color: var(--ink);
+  font-size: 15px;
+}
+.wa button,
+.wa-feedback button,
+.study-feedback button {
+  min-height: 42px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+.wa button:disabled {
+  opacity: 0.38;
+}
+.wa-head,
+.wa-top,
+.wa-row,
+.wa-pair,
+.wa-tools,
+.wa-transport,
+.wa-hero,
+.wa-settings label,
+.study-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.wa-head {
+  font-size: 17px;
+  padding-bottom: 12px;
+}
+.wa-head button,
+.wa-top button,
+.wa-pair > button:last-child,
+.wa-transport > button {
+  min-width: 42px;
+}
+.wa-modes,
+.wa-times {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--paper-2);
+  margin-bottom: 16px;
+}
+.wa-modes button,
+.wa-times button {
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.wa button[aria-pressed="true"] {
+  color: var(--terra-ink);
+  background: var(--terra-soft);
+}
+.wa-modes button[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.wa-plan,
+.wa-line,
+.wa-word,
+.wa-pair,
+.wa-work button {
+  background: var(--card);
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.wa h2 {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.wa-plan h2 {
+  margin-bottom: 16px;
+}
+.wa-times {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+.wa-times button {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.wa select,
+.wa input[type="search"] {
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--paper-2);
+  font-size: 15px;
+}
+.wa-plan select,
+.wa input[type="search"] {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+.wa-settings label {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wa-settings label select {
+  max-width: 64%;
+}
+.wa-settings input {
+  accent-color: var(--terra);
+  width: 20px;
+  height: 20px;
+}
+.wa p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 6px 0;
+}
+.wa p.wa-muted,
+.wa-settings p,
+.wa-plan p {
+  font-size: 13px;
+  margin: 12px 0;
+}
+.wa button.solid {
+  min-height: 48px;
+  border-radius: 15px;
+  font-size: 16px;
+  color: var(--paper);
+  background: var(--ink);
+  padding: 0 18px;
+}
+.wa-plan button.solid,
+.wa button.wa-last,
+.wa-more {
+  width: 100%;
+}
+.wa .wa-last,
+.wa .wa-more {
+  color: var(--terra-ink);
+  margin-top: 6px;
+}
+.wa .wa-link {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+}
+.wa-work {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.wa .wa-work button {
+  margin: 0;
+  justify-content: space-between;
+  padding: 14px;
+  font-size: 14px;
+}
+.wa-settings h3,
+.wa > h3 {
+  margin-top: 22px;
+  font-size: 16px;
+  color: var(--terra-ink);
+}
+.wa-row {
+  margin: 14px 0;
+}
+.wa-pair {
+  margin: 6px 0;
+  padding: 9px 12px;
+}
+.wa-pair button:first-child {
+  text-align: left;
+  font: 500 18px/1.35 var(--serif);
+  flex: 1;
+  justify-content: flex-start;
+}
+.wa-pair svg {
+  color: var(--ochre);
+  flex: none;
+}
+.wa-pair small {
+  font-family: var(--sans);
+}
+.wa-top {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.wa-top span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wa-hero h1 {
+  font: 550 clamp(24px, 7.8vw, 36px)/1.2 var(--serif);
+  letter-spacing: -0.8px;
+}
+.wa-hero img {
+  width: 28%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 15px;
+}
+.wa-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--sage-ink);
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.wa-word,
+.wa-line {
+  padding: 8px 16px 12px;
+}
+.wa-line {
+  scroll-margin: 50px 0 160px;
+}
+.wa-line h3 {
+  font: 500 21px/1.35 var(--serif);
+}
+.wa-line .wa-top {
+  min-height: 34px;
+}
+.wa-tools {
+  justify-content: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.wa-tools button,
+.study-feedback button {
+  font-size: 13px;
+  min-height: 36px;
+  border-radius: 18px;
+  background: var(--paper-2);
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.wa-tools button:nth-child(2) {
+  color: var(--terra-ink);
+  background: var(--terra-soft);
+}
+.wa-current {
+  border-color: var(--ochre);
+  background: color-mix(in oklab, var(--card), var(--ochre-soft) 45%);
+}
+.wa-lines {
+  padding-bottom: 175px;
+}
+.wa-dock {
+  position: fixed;
+  z-index: 30;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 620px);
+  padding: 10px 20px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--card);
+  box-shadow: 0 -12px 30px -16px #1117;
+  text-align: center;
+  border-top: 1px solid var(--line);
+}
+.wa-dock p {
+  font-size: 13px;
+  margin: 2px 0 9px;
+  max-height: 76px;
+  overflow: auto;
+}
+.wa-dock strong {
+  color: var(--sage-ink);
+}
+.wa-dock p[role="alert"] {
+  color: var(--terra-ink);
+}
+.wa-transport .solid {
+  flex: 1;
+}
+.study-feedback {
+  grid-column: 1/-1;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.study-feedback span {
+  max-height: 56px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.study-open {
+  margin: 14px 0;
+}
+@media (max-width: 370px) {
+  .wa {
+    padding-inline: 10px;
+  }
+  .wa-work button {
+    padding: 11px;
+  }
+  .wa-tools button {
+    padding: 0 9px;
+  }
+}

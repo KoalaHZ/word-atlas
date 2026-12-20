@@ -7,7 +7,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -21,8 +21,8 @@ public class AtlasVoicePlugin extends Plugin {
 
     private PiperTts piper;
     private TextToSpeech tts;
-    private boolean ttsReady;
-    private final Map<String, PluginCall> deviceCalls = new HashMap<>();
+    private volatile boolean ttsReady;
+    private final Map<String, PluginCall> deviceCalls = new ConcurrentHashMap<>();
     private int utterance;
 
     @Override
@@ -51,6 +51,23 @@ public class AtlasVoicePlugin extends Plugin {
             return;
         }
         speakWithDevice(call, text, rate, accent);
+    }
+
+    @PluginMethod
+    public void chinese(PluginCall call) {
+        if(ttsReady && tts!=null && tts.getVoices()!=null){
+            for(android.speech.tts.Voice v:tts.getVoices()){
+                if(!v.isNetworkConnectionRequired() && "zh".equals(v.getLocale().getLanguage())
+                    && tts.setVoice(v)==TextToSpeech.SUCCESS){
+                    String id="a"+(++utterance);
+                    deviceCalls.put(id,call);
+                    if(tts.speak(call.getString("text",""),TextToSpeech.QUEUE_FLUSH,null,id)==TextToSpeech.SUCCESS)return;
+                    deviceCalls.remove(id);
+                    break;
+                }
+            }
+        }
+        call.reject("没有本地中文语音");
     }
 
     private void speakWithDevice(PluginCall call, String text, float rate, String accent) {
@@ -98,7 +115,8 @@ public class AtlasVoicePlugin extends Plugin {
         @Override
         @SuppressWarnings("deprecation")
         public void onError(String id) {
-            onDone(id);
+            PluginCall c=deviceCalls.remove(id);
+            if(c!=null)c.reject("朗读失败");
         }
     }
 

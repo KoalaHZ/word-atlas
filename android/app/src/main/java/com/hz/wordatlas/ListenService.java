@@ -16,13 +16,14 @@ public class ListenService extends Service {
         final AtlasStudyPlugin owner;
         final JSONArray items;
         final String id,accent,order;
-        final int gap;
+        final int gap,start,rep;
         final double speed;
         final long end;
         Playlist(AtlasStudyPlugin owner,PluginCall call){
             this.owner=owner;
             id=call.getString("id","");
             items=call.getArray("items");
+            start=call.getInt("start",0);rep=call.getInt("rep",0);
             gap=call.getInt("gap",800);
             speed=call.getDouble("speed",1.);
             accent=call.getString("accent","uk");
@@ -35,7 +36,7 @@ public class ListenService extends Service {
     private static volatile ListenService current;
     static void submit(AtlasStudyPlugin owner,PluginCall call){
         Playlist p=new Playlist(owner,call);
-        if(p.items==null||p.items.length()==0)throw new IllegalArgumentException();
+        if(p.items==null||p.items.length()==0||p.start<0||p.start>=p.items.length())throw new IllegalArgumentException();
         requested=p;
     }
     static void clear(AtlasStudyPlugin owner){
@@ -99,7 +100,7 @@ public class ListenService extends Service {
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         cancelClip();
-        list=requested; pos=rep=0;paused=false;
+        list=requested; pos=list==null?0:list.start;rep=list==null?0:list.rep;paused=false;
         update("词光随身听");
         if(list==null)finish("");
         else resume();

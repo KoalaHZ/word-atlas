@@ -1,4 +1,4 @@
-import { ArrowRight, Flame, Keyboard, Sparkles } from "lucide-react";
+import { Headphones, ArrowRight, Flame, Keyboard, Sparkles } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
@@ -83,6 +83,7 @@ export function Today() {
         <h1 className="display">{greeting(now.getHours())}，探索者。</h1>
       </header>
 
+      <button className="wa-launch" onClick={()=>go({page:"study"})}><Headphones size={24}/><span>随身听 · 单词与词组<small>纯听　跟读　自由练习</small></span><ArrowRight size={19}/></button>
       <section className={`journey ${total === 0 && !active ? "is-clear" : ""}`}>
         <img className="journey-art" src={`${BRAND}/hero.webp`} alt="" fetchPriority="high" />
         <div className="journey-body">
