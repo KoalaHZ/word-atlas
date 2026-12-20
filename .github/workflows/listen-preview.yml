@@ -1,0 +1,114 @@
+name: Word Atlas listening preview
+on:
+  push:
+    branches: [codex/word-atlas-listen-1]
+    paths: ['.github/workflows/listen-preview.yml']
+permissions:
+  contents: read
+concurrency: word-atlas-listen-1
+jobs:
+  preview:
+    if: github.repository == 'KoalaHZ/word-atlas' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 42
+    env:
+      ATLAS_PREVIEW: '1'
+      APP_VERSION_NAME: '1.1.0-listen1'
+      APP_VERSION_CODE: '11'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check word and quiz logic
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -Ei '\.(keystore|jks|p12|pk8)$'; then exit 1; fi
+          npm ci --ignore-scripts --no-audit
+          npm test
+          npm run check:atlas
+      - uses: actions/cache@v4
+        id: model
+        with:
+          path: public/pronunciation
+          key: atlas-listen-v1-${{ hashFiles('scripts/prepare_pronunciation.sh','scripts/targets.py','src/study/business.json','public/atlas/entries/*.json') }}
+      - name: Generate English word, phrase and sentence targets
+        if: steps.model.outputs.cache-hit != 'true'
+        run: |
+          python3 -m pip install -q pronunciada==1.4.1
+          bash scripts/prepare_pronunciation.sh
+      - name: Prepare Android offline resources
+        run: |
+          set -euo pipefail
+          npm run build
+          npx --no-install cap sync android
+          bash scripts/fetch-voices.sh
+      - name: Compile isolated preview APK
+        working-directory: android
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          for root in (Path('.'),Path('../node_modules/@capacitor')):
+              for p in root.rglob('build.gradle'):
+                  s=p.read_text()
+                  if 'mavenCentral()' in s:
+                      p.write_text(s.replace('mavenCentral()', "maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }"))
+          PY
+          bash gradlew :app:assembleRelease --no-daemon
+      - name: Sign preview and exercise playback on Android 16 without microphone access
+        run: |
+          set -euo pipefail
+          sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
+          bash scripts/check-preview.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: listen-preview
+          path: WordAtlas-1.1.0-listen1.apk*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  publish:
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: listen-preview
+      - name: Release only the approved public preview and verify mobile link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: KoalaHZ/word-atlas
+        run: |
+          set -euo pipefail
+          file=WordAtlas-1.1.0-listen1.apk
+          sha256sum -c "$file.sha256"
+          stat -c 'Signed size: %s' "$file"
+          cat > notes.md <<'NOTES'
+          词光 · 听读版 1.1.0-listen1，适用于 ARM64 安卓手机。请下载 APK。
+
+          - 与原版词光并存，使用独立的一次性测试签名。请保留原版和备份。两版记录独立，后续换包前请先导出进度。
+          - 首页进入随身听。支持纯听、跟读、自由练习。词组位于单词之后，例句默认只播放，按需评分。
+          - 默认每题提交后播放正确单词三遍、例句三遍。可调整次数、跳过或重听。
+          - 本地发音评分仅供参考，录音仅在本次练习中使用，中文朗读需本机离线中文语音。
+          - 词库及插画沿用原词光项目，授权信息见 CONTENT_LICENSE.md。Pronunciada、ZIPA 等授权和署名见 APK 内置的 pronunciation/NOTICE 与 LICENSE。
+          NOTES
+          gh release create listen-1.1.0-lab1 "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title '词光 · 听读版 1.1.0 试用版 1' --notes-file notes.md
+          mkdir verify
+          url="https://github.com/KoalaHZ/word-atlas/releases/download/listen-1.1.0-lab1/$file"
+          curl -fsSL --retry 5 --retry-all-errors "$url" -o "verify/$file"
+          (cd verify && sha256sum -c "../$file.sha256")
+          sha256sum "$file"
+          echo "$url"
