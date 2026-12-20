@@ -1,11 +1,11 @@
 name: Word Atlas listening preview
 on:
   push:
-    branches: [codex/word-atlas-listen-1]
+    branches: [codex/word-atlas-listen-2]
     paths: ['.github/workflows/listen-preview.yml']
 permissions:
   contents: read
-concurrency: word-atlas-listen-1
+concurrency: word-atlas-listen-2
 jobs:
   preview:
     if: github.repository == 'KoalaHZ/word-atlas' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
@@ -13,8 +13,8 @@ jobs:
     timeout-minutes: 42
     env:
       ATLAS_PREVIEW: '1'
-      APP_VERSION_NAME: '1.1.0-listen1'
-      APP_VERSION_CODE: '11'
+      APP_VERSION_NAME: '1.1.0-listen2'
+      APP_VERSION_CODE: '12'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: listen-preview
-          path: WordAtlas-1.1.0-listen1.apk*
+          path: WordAtlas-1.1.0-listen2.apk*
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -93,21 +93,22 @@ jobs:
           GH_REPO: KoalaHZ/word-atlas
         run: |
           set -euo pipefail
-          file=WordAtlas-1.1.0-listen1.apk
+          file=WordAtlas-1.1.0-listen2.apk
           sha256sum -c "$file.sha256"
           stat -c 'Signed size: %s' "$file"
           cat > notes.md <<'NOTES'
-          词光 · 听读版 1.1.0-listen1，适用于 ARM64 安卓手机。请下载 APK。
+          词光 · 听读 2（1.1.0-listen2），适用于 ARM64 安卓手机。请下载 APK。
 
-          - 与原版词光并存，使用独立的一次性测试签名。请保留原版和备份。两版记录独立，后续换包前请先导出进度。
+          - 与原版词光和听读试用版 1 并存，使用独立的一次性测试签名。请保留原版和备份。各版记录独立，后续换包前请先导出进度。
+          - 今日学习、图鉴和随身听共用插画词卡。点标签切换释义、搭配、例句和用法，左右滑动浏览多条内容。喇叭播放，麦克风跟读。
           - 首页进入随身听。支持纯听、跟读、自由练习。词组位于单词之后，例句默认只播放，按需评分。
           - 默认每题提交后播放正确单词三遍、例句三遍。可调整次数、跳过或重听。
           - 本地发音评分仅供参考，录音仅在本次练习中使用，中文朗读需本机离线中文语音。
           - 词库及插画沿用原词光项目，授权信息见 CONTENT_LICENSE.md。Pronunciada、ZIPA 等授权和署名见 APK 内置的 pronunciation/NOTICE 与 LICENSE。
           NOTES
-          gh release create listen-1.1.0-lab1 "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title '词光 · 听读版 1.1.0 试用版 1' --notes-file notes.md
+          gh release create listen-1.1.0-lab2 "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title '词光 · 听读版 1.1.0 试用版 2' --notes-file notes.md
           mkdir verify
-          url="https://github.com/KoalaHZ/word-atlas/releases/download/listen-1.1.0-lab1/$file"
+          url="https://github.com/KoalaHZ/word-atlas/releases/download/listen-1.1.0-lab2/$file"
           curl -fsSL --retry 5 --retry-all-errors "$url" -o "verify/$file"
           (cd verify && sha256sum -c "../$file.sha256")
           sha256sum "$file"
