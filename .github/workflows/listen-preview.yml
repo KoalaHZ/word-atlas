@@ -52,7 +52,7 @@ jobs:
           npm run build
           npx --no-install cap sync android
           bash scripts/fetch-voices.sh
-      - name: Compile isolated preview APK
+      - name: Compile preview APK with serialized offline voice playback
         working-directory: android
         run: |
           set -euo pipefail
