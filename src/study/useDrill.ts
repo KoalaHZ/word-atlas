@@ -15,6 +15,7 @@ export function useDrill(entry: Entry, interrupt: () => void) {
   const pending = useRef<Cue[]>([]);
   const serial = useRef(0);
   const own = useRef(false);
+  const batch = useRef<Line[]>([]);
   const [state, set] = useState({ key: "", busy: false, status: "", tip: "", paused: false });
   const [take, save] = useState<Take>();
   function cancel() {
@@ -29,6 +30,7 @@ export function useDrill(entry: Entry, interrupt: () => void) {
   function stop() {
     cancel();
     pending.current = [];
+    batch.current = [];
     set({ key: "", busy: false, paused: false, status: "", tip: "" });
   }
   function pause() {
@@ -73,7 +75,7 @@ export function useDrill(entry: Entry, interrupt: () => void) {
           const result = await play(clip, l.text, voice, study.speed);
           if (!live()) return;
           if (result === "unsupported") throw Error("声音不可用，请重试");
-          mark(l.key, { last: Date.now() });
+          if (l.kind !== "definition") mark(l.key, { last: Date.now() });
         }
         if (!live()) return;
         pending.current.shift();
@@ -93,6 +95,7 @@ export function useDrill(entry: Entry, interrupt: () => void) {
   }
   function start(rows: Line[], single?: "hear" | "read", voice = accent) {
     cancel();
+    batch.current = single ? [] : rows;
     pending.current = rows.flatMap((line, i) => {
       const cues = single ? [single === "read" ? "read" : "play"] : actions(line, study.mode === "repeat" ? "repeat" : "listen");
       return cues.map((act, j) => ({
@@ -101,7 +104,13 @@ export function useDrill(entry: Entry, interrupt: () => void) {
         read: act === "read",
         title: single
           ? "播放中"
-          : (line.kind === "phrase" ? "搭配" : line.kind === "example" ? "例句" : "单词") +
+          : (line.kind === "definition"
+              ? "英文释义"
+              : line.kind === "phrase"
+                ? "搭配"
+                : line.kind === "example"
+                  ? "例句"
+                  : "单词") +
             " · " +
             (rows.length === 1 ? j + 1 + "/" + cues.length : i + 1 + "/" + rows.length),
       }));
@@ -116,5 +125,13 @@ export function useDrill(entry: Entry, interrupt: () => void) {
     own.current = true;
     replay(take.pcm);
   }
-  return { ...state, take, stop, pause, start, resume, listenBack };
+  function tap(line: Line, voice = accent) {
+    const i = batch.current.findIndex((l) => l.key === line.key);
+    if (state.busy && i >= 0) {
+      const all = batch.current;
+      start(all.slice(i), undefined, voice);
+      batch.current = all;
+    } else start([line], "hear", voice);
+  }
+  return { ...state, take, stop, pause, start, resume, listenBack, tap, continuous: batch.current.length > 0 };
 }

@@ -6,7 +6,10 @@ import { sequence, groupLines } from "./lists";
 const e = {
   id: "risk",
   w: "risk",
-  senses: [{ zh: "风险" }],
+  senses: [
+    { zh: "风险", en: "The possibility of harm." },
+    { zh: "冒险", en: "To take a chance." },
+  ],
   col: ["assess risk｜评估风险", "risk exposure｜风险敞口", "take a risk｜冒险"],
   ex: [{ en: "This is a risk." }, { en: "Risk is unavoidable." }],
 } as Entry;
@@ -14,14 +17,20 @@ test("pure playback has no record action, examples are manual only", () => {
   const a = lines(e, defaults);
   assert.deepEqual(
     a.map((l) => l.kind),
-    ["word", "phrase", "phrase", "example"],
+    ["word", "definition", "phrase", "phrase", "phrase", "example"],
   );
   assert.deepEqual(
     a.map((l) => actions(l, "repeat").filter((x) => x === "read").length),
-    [3, 2, 2, 0],
+    [3, 0, 2, 2, 2, 0],
   );
+  assert.deepEqual(
+    a.map((x) => x.count),
+    [3, 1, 2, 2, 2, 2],
+  );
+  assert.equal(a[1].text, e.senses[0].en);
+  assert.equal(a.at(-1)?.clip, "ex");
   for (const l of a) {
-    assert.deepEqual(actions(l, "listen"), ["play", "play", "play"]);
+    assert.deepEqual(actions(l, "listen"), Array(l.count).fill("play"));
     assert.deepEqual(actions(l, "free"), []);
   }
   assert.deepEqual(actions(a[0], "repeat"), ["play", "read", "play", "read", "play", "read"]);
@@ -39,7 +48,7 @@ test("3+3 feedback is independent of learning preferences", () => {
   );
   assert.deepEqual(
     lines(e, { ...defaults, meaning: "before", limit: 0, examples: 0 }).map((l) => l.kind),
-    ["zh", "word"],
+    ["zh", "word", "definition"],
   );
 });
 test("spelling disabled or 5 percent of eligible rolls only", () => {
@@ -71,4 +80,10 @@ test("whole-group tap plays every collocation once even when regular autoplay sk
   );
   assert.ok(ex.every((x) => !actions(x, "repeat").includes("read")));
   assert.equal(sequence(e, defaults, "#work")[0].key, "risk|#work");
+});
+test("previous default imports play all pairs, intentional limits still work", () => {
+  assert.deepEqual(cleanPlan({ limit: 2, examples: 3, phrases: 3 }), defaults);
+  assert.equal(cleanPlan({ ...defaults, limit: 2, examples: 3, phrases: 3 }).limit, 2);
+  assert.equal(lines({ ...e, senses: [] }, defaults)[1].kind, "phrase");
+  assert.equal(lines({ ...e, col: Array(14).fill("a risk｜风险") }, defaults).filter((l) => l.kind === "phrase").length, 14);
 });

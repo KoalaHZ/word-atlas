@@ -15,10 +15,12 @@ import {
   Volume2,
 } from "lucide-react";
 import { allLines, groupLines, sequence } from "../study/lists";
-import type { Line } from "../study/plan";
+import { definition, type Line } from "../study/plan";
 import { type Take } from "../study/assess";
 import { Star } from "../study/library";
-import { replay } from "../study/engine";
+import { Dictionary, Words, useLookup } from "./Lookup";
+import { stopAudio } from "../lib/audio";
+import { replay, stopReplay } from "../study/engine";
 import { useDrill } from "../study/useDrill";
 import { configure, Settings } from "../study/Settings";
 import { Sheet } from "./Sheet";
@@ -90,6 +92,8 @@ type Playback = {
   start: () => void;
   pause: () => void;
   change: (mode: "listen" | "repeat") => void;
+  seekLine: (offset: number) => void;
+  focusLine?: string;
   scrolled: (v: boolean) => void;
 };
 type Props = {
@@ -98,10 +102,11 @@ type Props = {
   playback?: Playback;
   next?: () => void;
   prev?: () => void;
+  reviewing?: boolean;
   last?: boolean;
 };
 
-export function EntryView({ entry, mode = "detail", playback, prev, next, last }: Props) {
+export function EntryView({ entry, mode = "detail", playback, prev, next, last, reviewing }: Props) {
   const atlas = useAtlas();
   const ref = atlas.byId.get(entry.id);
   const topic = atlas.topics.findIndex((t) => t[0] === entry.topic);
@@ -122,10 +127,16 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
     entry.tip && (
       <aside>
         <Lightbulb size={18} />
-        {entry.tip}
+        <span>
+          <Words text={entry.tip} />
+        </span>
       </aside>
     ),
-    entry.note && <aside>{entry.note}</aside>,
+    entry.note && (
+      <aside>
+        <Words text={entry.note} />
+      </aside>
+    ),
     related.some(([, xs]) => xs.length > 0) && (
       <div className="fo-links">
         {related.map(
@@ -148,10 +159,12 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
                         openWord(hit.id);
                       }}
                     >
-                      {x}
+                      <Words text={x} />
                     </button>
                   ) : (
-                    <span key={i}>{x}</span>
+                    <span key={i}>
+                      <Words text={x} />
+                    </span>
                   );
                 })}
               </div>
@@ -176,6 +189,39 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
   useEffect(() => {
     if (playback?.options) drill.stop();
   }, [playback?.options]);
+  const [compact, collapse] = useState(false);
+  const held = useRef<"local" | "queue" | null>(null);
+  const lookup = useLookup(
+    scroll,
+    () => {
+      finger.current = null;
+      held.current = drill.busy && drill.continuous ? "local" : playback?.running ? "queue" : null;
+      if (drill.busy) drill.pause();
+      if (playback?.running) playback.pause();
+      stopAudio();
+      stopReplay();
+    },
+    () => {
+      const from = held.current;
+      held.current = null;
+      if (document.hidden) return;
+      if (from === "local") void drill.resume();
+      else if (from === "queue") playback?.start();
+    },
+  );
+  function tap(l: Line) {
+    if (playback?.running) {
+      const offset = sequence(entry, study, playback.focusLine).findIndex((x) => x.kind !== "zh" && x.key === l.key);
+      if (offset >= 0) {
+        follow.current = true;
+        drill.stop();
+        playback.seekLine(offset);
+        return;
+      }
+    }
+    if (drill.busy && drill.continuous) follow.current = true;
+    drill.tap(l, shownAccent);
+  }
   const active = drill.key || playback?.active || "";
   const busy = drill.busy || !!playback?.running;
   const take = drill.key ? drill.take : (playback?.take ?? drill.take);
@@ -188,7 +234,7 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
   }
   function group(kind: "phrase" | "example") {
     follow.current = true;
-    drill.start(groupLines(entry, study, kind));
+    drill.start(groupLines(entry, study, kind), undefined, shownAccent);
   }
   function change(v: "repeat" | "listen") {
     if (study.mode === v) return;
@@ -212,11 +258,16 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
     }
     drill.stop();
     if (playback) playback.start();
-    else drill.start(sequence(entry, study).filter((l) => l.kind !== "zh"));
+    else
+      drill.start(
+        sequence(entry, study).filter((l) => l.kind !== "zh"),
+        undefined,
+        shownAccent,
+      );
   }
   useEffect(() => {
     const pane = scroll.current;
-    if (!pane || !active || !follow.current) return;
+    if (!pane || !active || !follow.current || lookup.term) return;
     const row = pane.querySelector<HTMLElement>("[data-active=true]");
     if (!row) return;
     const r = row.getBoundingClientRect(),
@@ -224,17 +275,17 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
     if (active === entry.id && pane.scrollTop > 120) pane.scrollTo({ top: 0, behavior: "smooth" });
     else if (r.top < frame.top || r.bottom > frame.bottom - 5)
       pane.scrollTo({ top: pane.scrollTop + r.top - frame.top - 36, behavior: "smooth" });
-  }, [active, entry.id, message]);
+  }, [active, entry.id, message, busy]);
   function feedback(l: Line) {
     const current = active === l.key;
     const feedback = current ? message : "";
     const score = oral?.[l.key]?.score;
     const canReplay = take?.key === l.key;
-    if (!feedback && !canReplay && score == null && !(l.kind === "phrase" && (oral?.[l.key]?.saved || (current && !busy)))) return null;
+    if (!feedback && !canReplay && score == null) return null;
     return (
       <div className="fo-feedback" role={current ? "status" : undefined}>
         <span>{feedback || (score != null ? score + " 分" : "")}</span>
-        {l.kind === "phrase" && <Star name={l.key} />}
+
         {canReplay && (
           <button
             aria-label="回听录音"
@@ -284,17 +335,20 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
           {items.map((l, i) => (
             <div key={l.key + i} className="fo-row" data-active={active === l.key}>
               <div className="fo-hit">
-                <button className="fo-line" aria-label={"播放 " + l.text} onClick={() => drill.start([l], "hear")}>
+                <button className="fo-line" aria-label={"播放 " + l.text} onClick={() => tap(l)}>
                   <Volume2 size={18} />
                   <span>
                     {kind === "example" && <em>{l.clip === "ex" ? "日常" : l.clip === "ex2" ? "雅思" : "商务"}</em>}
                     <span className={"fo-" + kind} lang="en">
-                      {kind === "example" ? <Highlight text={l.text} word={entry.w} /> : l.text}
+                      <Words text={l.text} head={kind === "example" ? entry.w : undefined} />
                     </span>
                     <span className="fo-zh">{l.zh}</span>
                   </span>
                 </button>
-                {mic(l)}
+                <div className="fo-tools">
+                  <Star name={l.key} example={kind === "example"} />
+                  {mic(l)}
+                </div>
               </div>
               {feedback(l)}
             </div>
@@ -303,7 +357,43 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
       </section>
     );
   }
-  const sense = entry.senses[0];
+  function meaning(index: number) {
+    const s = entry.senses[index];
+    if (!s) return null;
+    const line = definition(entry, index);
+    return (
+      <div key={index} className={index ? "fo-secondary" : "fo-primary"}>
+        <div className="fo-hit" data-active={!index && active === word.key}>
+          <div className="fo-meaning">
+            <i>{s.pos}</i> {s.zh}
+          </div>
+          {!index && (
+            <>
+              <button className="fo-speaker" aria-label={"播放 " + entry.w} onClick={() => tap(word)}>
+                <Volume2 size={22} />
+              </button>
+              {mic(word)}
+            </>
+          )}
+        </div>
+        {!index && feedback(word)}
+        {line.text && (
+          <button
+            className="fo-definition"
+            data-active={active === line.key}
+            lang="en"
+            aria-label={"播放释义 " + line.text}
+            onClick={() => tap(line)}
+          >
+            <Volume2 size={16} />
+            <span>
+              <Words text={line.text} />
+            </span>
+          </button>
+        )}
+      </div>
+    );
+  }
   const state = oral?.[entry.id];
   const flag = (v?: boolean) => (v == null ? "—" : v ? "✓" : "再练");
   const trained = pairs.filter((l) => {
@@ -315,9 +405,17 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
     <article className={"folio fo-" + mode}>
       {mode !== "study" && (
         <div className="fo-toolbar">
-          <span>
-            {ref ? "№ " + String(ref.order + 1).padStart(4, "0") : ""} <i>Word Atlas</i>
-          </span>
+          {compact ? (
+            <button className="fo-mini" onClick={() => tap(word)} aria-label={"重听 " + entry.w}>
+              <b>{entry.w}</b>
+              <small className="ipa">{entry[shownAccent] || entry.uk || entry.us}</small>
+              <Volume2 size={17} />
+            </button>
+          ) : (
+            <span>
+              {ref ? "№ " + String(ref.order + 1).padStart(4, "0") : ""} <i>Word Atlas</i>
+            </span>
+          )}
           <button aria-label={saved ? "取消收藏" : "收藏单词"} aria-pressed={saved} onClick={() => toggleBookmark(entry.id)}>
             {saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
           </button>
@@ -344,21 +442,25 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
       <div
         ref={scroll}
         className="fo-scroll"
-        onScroll={(e) => playback?.scrolled(e.currentTarget.scrollTop > 105)}
+        onScroll={(e) => {
+          const v = e.currentTarget.scrollTop > 105;
+          collapse(v);
+          playback?.scrolled(v);
+        }}
         onWheel={() => {
           follow.current = false;
         }}
         onTouchStart={(e) => {
           finger.current = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null;
         }}
-        onTouchMove={() => {
-          follow.current = false;
+        onTouchMove={(e) => {
+          if (finger.current && Math.abs(e.touches[0].clientY - finger.current[1]) > 10) follow.current = false;
         }}
         onTouchCancel={() => {
           finger.current = null;
         }}
         onTouchEnd={(e) => {
-          if (!finger.current) return;
+          if (!finger.current || e.touches.length) return;
           const [x, y] = finger.current;
           finger.current = null;
           const dx = e.changedTouches[0].clientX - x,
@@ -377,7 +479,7 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
               {card && <span>{isMastered(card) ? "已掌握" : "学习中"}</span>}
             </div>
             <h2 lang="en" style={{ fontSize: "min(38px," + Math.min(9.4, 110 / entry.w.length) + "vw)" }}>
-              {entry.w}
+              <Words text={entry.w} />
             </h2>
             <div className="fo-ipa">
               {(["uk", "us"] as const).map((v) => (
@@ -398,34 +500,10 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
           </div>
           <Illustration src={atlas.img(entry)} word={entry.w} topic={topic} eager alt={entry.w + " 插画"} />
         </header>
-        <div className="fo-word" data-active={active === word.key}>
-          <div className="fo-hit">
-            <div className="fo-meaning">
-              <i>{sense?.pos}</i> {sense?.zh}
-            </div>
-            <button className="fo-speaker" aria-label={"播放 " + entry.w} onClick={() => drill.start([word], "hear", shownAccent)}>
-              <Volume2 size={22} />
-            </button>
-            {mic(word)}
-          </div>
-          {feedback(word)}
-          {sense?.en && (
-            <div className="fo-definition" lang="en">
-              {sense.en}
-            </div>
-          )}
-        </div>
+        <div className="fo-word">{entry.senses.map((_, i) => meaning(i))}</div>
         {rows(pairs, "phrase")}
         {rows(examples, "example")}
         <div className="fo-usage">
-          {entry.senses.slice(1).map((s, i) => (
-            <div key={i}>
-              <b>{s.pos}</b> {s.zh}
-              <div className="fo-definition" lang="en">
-                {s.en}
-              </div>
-            </div>
-          ))}
           {usage.map((v, i) => (
             <div key={"usage" + i}>{v}</div>
           ))}
@@ -435,11 +513,6 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
           </div>
         </div>
         <div className="fo-end">
-          {prev && (
-            <button aria-label="上一词" onClick={prev}>
-              <ArrowLeft size={18} /> 上一词
-            </button>
-          )}
           {mode === "study" && (
             <button
               aria-label="生成分享卡片"
@@ -461,6 +534,9 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
           </div>
         )}
         <div className="wa-transport">
+          <button aria-label="上一词" className="fo-prev" disabled={!prev} onClick={prev}>
+            <ArrowLeft size={23} />
+          </button>
           <div className="fo-seg">
             {(["listen", "repeat"] as const).map((v) => (
               <button key={v} aria-pressed={repeat === (v === "repeat")} onClick={() => change(v)}>
@@ -473,11 +549,12 @@ export function EntryView({ entry, mode = "detail", playback, prev, next, last }
             {label}
           </button>
           <button className="fo-next" disabled={!next} onClick={next}>
-            {mode === "intro" ? "认识了" : last ? "完成" : "下一词"}
+            {mode === "intro" && !reviewing ? "认识了" : last ? "完成" : "下一词"}
             <ArrowRight size={18} />
           </button>
         </div>
       </div>
+      {lookup.term && <Dictionary term={lookup.term} accent={shownAccent} close={lookup.close} />}
       {options && (
         <Sheet open onClose={() => settings(false)} label="听读设置">
           <div className="wa">

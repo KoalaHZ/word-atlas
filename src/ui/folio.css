@@ -209,7 +209,7 @@
   color: var(--sage-ink);
   background: var(--sage-soft);
 }
-.fo-word[data-active="true"] .fo-speaker {
+.fo-primary .fo-hit[data-active="true"] .fo-speaker {
   background: var(--sage-ink);
   color: var(--paper);
 }
@@ -495,4 +495,230 @@
 }
 .fo-ipa .ipa {
   line-height: 1.28;
+}
+
+/* Stable row actions leave room for text and never expand the selected row. */
+.fo-scroll {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.folio .fo-line [data-term] {
+  display: inline;
+}
+.fo-picked {
+  color: var(--paper);
+  background: var(--sage-ink);
+  border-radius: 4px;
+}
+.folio .fo-mini {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  color: var(--sage-ink);
+  margin-right: 4px;
+}
+.fo-mini b,
+.fo-mini small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fo-mini b {
+  font: 600 18px var(--serif);
+  color: var(--ink);
+}
+.fo-mini small.ipa {
+  font-size: 13px;
+  color: var(--ink-2);
+  flex-shrink: 2;
+}
+.fo-mini svg {
+  flex: none;
+}
+.fo-secondary {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+}
+.fo-secondary :is(.fo-meaning, .fo-meaning i) {
+  font-size: 15px;
+  font-weight: 540;
+}
+.folio button.fo-definition {
+  display: flex;
+  width: 100%;
+  padding: 6px 0;
+  margin: 0;
+  gap: 9px;
+  justify-content: flex-start;
+  align-items: baseline;
+  min-height: 42px;
+  text-align: left;
+  font-weight: 460;
+}
+.fo-definition svg {
+  flex: none;
+  color: var(--sage-ink);
+  transform: translateY(2px);
+}
+.fo-secondary .fo-definition {
+  font-size: 15px;
+}
+.fo-definition[data-active="true"] span {
+  color: var(--terra-ink);
+  background: var(--terra-soft);
+  border-radius: 4px;
+}
+.fo-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.folio .fo-tools button {
+  min-width: 44px;
+  width: 44px;
+  min-height: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.fo-tools .fo-star {
+  color: var(--ink-3);
+}
+.folio .fo-tools .fo-star[aria-pressed="true"] {
+  color: var(--ochre);
+  background: none;
+}
+.fo-phrases .fo-line {
+  padding-left: 10px;
+  gap: 8px;
+}
+.fo-examples .fo-hit {
+  position: relative;
+}
+.fo-examples .fo-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.fo-examples .fo-line em {
+  margin: 0 92px 10px 0;
+  min-height: 21px;
+}
+.fo-examples .fo-line {
+  padding-right: 10px;
+}
+.fo-examples .fo-mic {
+  margin: 0;
+}
+.wa-transport button.fo-prev {
+  border-radius: 15px;
+  color: var(--ink);
+  background: var(--paper-2);
+  min-width: 48px;
+  min-height: 52px;
+}
+.folio button:disabled {
+  opacity: 0.35;
+}
+.wa-dock .wa-transport button.solid {
+  padding: 0 2px;
+  white-space: nowrap;
+  min-height: 52px;
+}
+.wa-transport .fo-next {
+  white-space: nowrap;
+}
+.fo-end {
+  justify-content: flex-end;
+}
+.fo-study .fo-end {
+  justify-content: space-between;
+}
+.fo-dict {
+  max-height: 78dvh;
+  overflow-wrap: anywhere;
+}
+.fo-dict-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 46px;
+}
+.fo-dict-head h2 {
+  font: 580 29px/1.25 var(--serif);
+  min-width: 0;
+}
+.fo-dict-head .icon-btn {
+  color: var(--sage-ink);
+  flex: none;
+}
+.fo-dict-head [aria-pressed="true"] {
+  color: var(--ochre);
+}
+.fo-dict :is(.ipa, p, .fo-form) {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.fo-dict :is(.fo-form, .fo-more, .fo-dict-ex button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  min-height: 44px;
+}
+.fo-gloss,
+.fo-dict-ex {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+.fo-gloss i {
+  color: var(--terra-ink);
+}
+.fo-dict :is(.fo-gloss p, .fo-dict-ex button) {
+  font: 450 17px/1.5 var(--serif);
+}
+.fo-dict-ex svg {
+  flex: none;
+  color: var(--sage-ink);
+}
+.fo-dict .fo-more {
+  font-size: 14px;
+  color: var(--sage-ink);
+  font-weight: 650;
+  margin-top: 8px;
+}
+@media (max-width: 380px) {
+  .wa-dock {
+    padding-inline: 7px;
+  }
+  .wa-dock .wa-transport {
+    gap: 5px;
+  }
+  .fo-seg button {
+    width: 46px;
+  }
+  .wa-dock .fo-next svg,
+  .wa-dock .solid:has(.lucide-rotate-ccw) svg {
+    display: none;
+  }
+  .fo-tools button.fo-star,
+  .fo-tools button.fo-mic {
+    width: 42px;
+    min-width: 42px;
+  }
+  .fo-mini small.ipa {
+    display: none;
+  }
+}
+.folio .fo-links button.link {
+  display: inline-block;
+  text-align: left;
+}
+.folio .fo-tools .fo-mic {
+  min-width: 46px;
+  width: 46px;
 }

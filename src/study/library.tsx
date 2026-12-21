@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bookmark, BookmarkCheck, Play } from "lucide-react";
+import { Bookmark, Play } from "lucide-react";
 import { useAtlas } from "../atlas/context";
 import { store, useStore } from "../store/store";
 import { phrases, type Item } from "./lists";
@@ -7,11 +7,19 @@ import { keyFor, type Mark } from "./plan";
 export function mark(key: string, patch: Mark) {
   store.progress((p) => ({ ...p, oral: { ...p.oral, [key]: { ...p.oral?.[key], ...patch } } }));
 }
-export function Star({ name }: { name: string }) {
+export function Star({ name, example = false }: { name: string; example?: boolean }) {
   const saved = useStore((s) => s.progress.oral?.[name]?.saved);
   return (
-    <button aria-label={saved ? "取消收藏词组" : "收藏词组"} aria-pressed={!!saved} onClick={() => mark(name, { saved: !saved })}>
-      {saved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
+    <button
+      className="fo-star"
+      aria-label={(saved ? "取消收藏" : "收藏") + (example ? "例句" : "词组")}
+      aria-pressed={!!saved}
+      onClick={() => {
+        mark(name, { saved: !saved });
+        navigator.vibrate?.(12);
+      }}
+    >
+      {saved ? <Bookmark size={18} fill="currentColor" /> : <Bookmark size={19} />}
     </button>
   );
 }
@@ -39,7 +47,9 @@ export function Library({ choose }: { choose: (a: Item[]) => void }) {
   }, [atlas]);
   const term = query.trim().toLowerCase();
   const list = items.filter(
-    (t) => (!only || book?.[keyFor(t.id, t.en)]?.saved) && (!term || t.id === term || t.en.toLowerCase().includes(term) || t.zh.includes(term)),
+    (t) =>
+      (!only || book?.[keyFor(t.id, t.en)]?.saved) &&
+      (!term || t.id === term || t.en.toLowerCase().includes(term) || t.zh.includes(term)),
   );
   return (
     <div className="wa-library">
@@ -56,7 +66,11 @@ export function Library({ choose }: { choose: (a: Item[]) => void }) {
         <button aria-pressed={only} onClick={() => toggle(!only)}>
           只看收藏
         </button>
-        <button className="solid" disabled={!list.length} onClick={() => choose(list.slice(0, 100).map((t) => ({ id: t.id, line: t.en })))}>
+        <button
+          className="solid"
+          disabled={!list.length}
+          onClick={() => choose(list.slice(0, 100).map((t) => ({ id: t.id, line: t.en })))}
+        >
           连练前 {Math.min(list.length, 100)} 组
         </button>
       </div>

@@ -62,7 +62,10 @@ export function Learn() {
 }
 
 function Runner({ session }: { session: ActiveSession }) {
-  const step = session.steps[session.index];
+  // Review a previous introduction without rewinding the quiz or writing a second grade.
+  const [history, browse] = useState(0);
+  const recent = session.steps.slice(0, session.index+1).filter(x=>x.kind==="intro");
+  const step = history ? recent[recent.length-1-history] : session.steps[session.index];
   const total = session.steps.length;
   const exit = () => {
     stopAudio();
@@ -78,13 +81,13 @@ function Runner({ session }: { session: ActiveSession }) {
           <span style={{ width: `${(session.index / total) * 100}%` }} />
         </div>
         <span className="learn-count">
-          {session.index + 1}
+          {history ? session.steps.indexOf(step)+1 : session.index + 1}
           <small>/{total}</small>
         </span>
         <AmbiencePicker />
       </header>
-      <main className="learn-stage" key={`${session.id}-${session.index}`}>
-        {step.kind === "intro" ? <Intro step={step} /> : <Quiz step={step as Step & { kind: QuizKind }} session={session} />}
+      <main className="learn-stage" key={`${session.id}-${session.index}-${history}`}>
+        {step.kind === "intro" ? <Intro step={step} prev={history+1<recent.length ? ()=>browse(history+1) : undefined} forward={history ? ()=>browse(history-1) : undefined} /> : <Quiz step={step as Step & { kind: QuizKind }} session={session} />}
       </main>
     </div>
   );
@@ -95,7 +98,7 @@ function useStepTimer() {
   return () => (performance.now() - t.current) / 1000;
 }
 
-function Intro({ step }: { step: Step }) {
+function Intro({ step,prev,forward }: { step: Step;prev?:()=>void;forward?:()=>void }) {
   const atlas = useAtlas();
   const { entry } = useEntry(step.id);
   const settings = useStore((s) => s.settings);
@@ -106,13 +109,13 @@ function Intro({ step }: { step: Step }) {
   const next = useCallback(() => {
     stopAudio();
     if (store.get().settings.sfx) void cue("flip");
-    advance(elapsed());
-  }, [elapsed]);
+    if(forward) forward(); else advance(elapsed());
+  }, [elapsed,forward]);
   useKeys({ Enter: next, " ": next });
   if (!entry) return <span className="spinner" />;
   return (
     <div className="intro">
-      <EntryView entry={entry} mode="intro" next={next} />
+      <EntryView entry={entry} mode="intro" prev={prev} reviewing={!!forward} next={next} />
     </div>
   );
 }
@@ -400,7 +403,7 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
       for (const line of lines(entry, study, true)) {
         for (let n = 1; n <= line.count; n++) {
           if (!active) return;
-          setLabel({ word: "单词", example: "例句", phrase: "词组", zh: "释义" }[line.kind] + " " + n + "/" + line.count + (line.kind==="phrase"?" · "+line.text:""));
+          setLabel({ definition:"英文释义", word: "单词", example: "例句", phrase: "词组", zh: "释义" }[line.kind] + " " + n + "/" + line.count + (line.kind==="phrase"?" · "+line.text:""));
           const url = line.kind === "word" ? atlas.audio(entry, accent) : line.clip ? atlas.audio(entry, line.clip) : null;
           const status = await play(url, line.text, accent, study.speed);
           if (!active || status === "stopped") return;
@@ -542,7 +545,7 @@ export function useKeys(map: Record<string, () => void>) {
   ref.current = map;
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (document.querySelector(".fo-dict,.wa-settings") || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const t = e.target as HTMLElement;
       const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA";
       if (typing && !(e.key === "Enter" && (t as HTMLInputElement).readOnly)) return;

@@ -18,7 +18,7 @@ import { EntryView } from "../ui/EntryView";
 
 const wait = (n: number) => new Promise((resolve) => setTimeout(resolve, n));
 const modes: Record<Mode, string> = { listen: "纯听", repeat: "跟读", free: "自由" };
-const names = { word: "单词", phrase: "词组", example: "例句", zh: "中文" };
+const names = { definition: "英文释义", word: "单词", phrase: "词组", example: "例句", zh: "中文" };
 type List = { items: Item[]; at: number; title: string; minutes: number };
 const timeOptions = [3, 5, 10, 20, 0];
 export function Study({ id, line }: { id?: string; line?: string }) {
@@ -39,7 +39,11 @@ export function Study({ id, line }: { id?: string; line?: string }) {
   const [last, setLast] = useState<List | undefined>(() => {
     try {
       const r = JSON.parse(localStorage.getItem(resumeKey) ?? "null");
-      if (r?.items?.length && r.items[r.at] && r.items.every((x: Item) => a.byId.has(x.id) && (!x.line || typeof x.line === "string")))
+      if (
+        r?.items?.length &&
+        r.items[r.at] &&
+        r.items.every((x: Item) => a.byId.has(x.id) && (!x.line || typeof x.line === "string"))
+      )
         return r;
     } catch {
       /* no saved list */
@@ -137,7 +141,7 @@ export function Study({ id, line }: { id?: string; line?: string }) {
       select(row.line.key);
       if (!ev.rep) rememberLine(list.items[row.index].id, row.line.key);
       label(names[row.line.kind] + " · " + (ev.rep + 1) + "/" + row.line.count);
-      if (!ev.rep && row.line.kind !== "zh") mark(row.line.key, { last: Date.now() });
+      if (!ev.rep && row.line.kind !== "zh" && row.line.kind !== "definition") mark(row.line.key, { last: Date.now() });
     } else if (ev.event === "nozh") warn("本机中文离线语音不可用，已跳过释义朗读。");
     else {
       run(false);
@@ -310,7 +314,7 @@ export function Study({ id, line }: { id?: string; line?: string }) {
                 const st = await play(url(l, i), l.text, s.accent, prefs.speed);
                 if (n !== token.current) return;
                 if (st === "unsupported") throw Error("此设备无法合成语音，请用 Android 听读版。");
-                if (k === 0) mark(l.key, { last: Date.now() });
+                if (k === 0 && l.kind !== "definition") mark(l.key, { last: Date.now() });
               }
             } else {
               say("");
@@ -451,10 +455,19 @@ export function Study({ id, line }: { id?: string; line?: string }) {
                     " 项 · " +
                     (prefs.mode === "free"
                       ? "按需点读"
-                      : prefs.words + " 遍单词 · " + prefs.limit + " 组搭配 · " + prefs.examples + " 遍例句")
+                      : prefs.words +
+                        " 遍单词 · " +
+                        (prefs.limit === 10 ? "全部搭配" : prefs.limit + " 组搭配") +
+                        " · " +
+                        prefs.examples +
+                        " 遍例句")
                   : "暂无内容，换个列表试试"}
               </p>
-              <button className="solid" disabled={!choices.length} onClick={() => open(choices, sources[source] ?? "主题听读", 0, minutes)}>
+              <button
+                className="solid"
+                disabled={!choices.length}
+                onClick={() => open(choices, sources[source] ?? "主题听读", 0, minutes)}
+              >
                 进入{modes[prefs.mode]} <ChevronRight size={18} />
               </button>
               {last && (
@@ -499,6 +512,12 @@ export function Study({ id, line }: { id?: string; line?: string }) {
                 change,
                 scrolled: scrollTitle,
                 start: () => void start(finished),
+                seekLine: (offset) => {
+                  cursor.current = { at: list.at, offset, action: 0 };
+                  if (running) pause();
+                  autoStart(true);
+                },
+                focusLine: item.line,
                 pause: () => {
                   pause();
                   say("");

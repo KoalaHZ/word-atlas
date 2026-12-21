@@ -3,6 +3,7 @@ import { splitPair } from "../lib/text";
 
 export type Mode = "listen" | "repeat" | "free";
 export type Plan = {
+  preset: 4;
   mode: Mode;
   words: number;
   phrases: number;
@@ -20,13 +21,14 @@ export type Plan = {
   speed: number;
 };
 export const defaults: Plan = {
+  preset: 4,
   mode: "listen",
   words: 3,
-  phrases: 3,
-  examples: 3,
+  phrases: 2,
+  examples: 2,
   reads: 3,
   echoes: 2,
-  limit: 2,
+  limit: 10,
   gap: 800,
   order: "once",
   meaning: "none",
@@ -58,13 +60,19 @@ export function cleanPlan(value: unknown): Plan {
     speed: [0.75, 0.9, 1, 1.1],
   };
   for (const [k, v] of Object.entries(value)) {
-    if (!Object.hasOwn(plan, k)) continue;
+    if (k === "preset" || !Object.hasOwn(plan, k)) continue;
     if (Object.hasOwn(choices, k)) {
       if ((choices[k as keyof typeof choices] as unknown[]).includes(v)) Object.assign(plan, { [k]: v });
     } else if (k === "autoNext") {
       if (typeof v === "boolean") plan.autoNext = v;
     } else if (Number.isInteger(v) && v >= (["limit", "examples", "quizPhrases", "echoes"].includes(k) ? 0 : 1) && v <= 10)
       Object.assign(plan, { [k]: v });
+  }
+  // A v3 default preset in an imported backup should still play the full card.
+  if (!("preset" in value) && plan.limit === 2 && plan.phrases === 3 && plan.examples === 3) {
+    plan.limit = defaults.limit;
+    plan.phrases = defaults.phrases;
+    plan.examples = defaults.examples;
   }
   return plan;
 }
@@ -85,7 +93,7 @@ export function cleanBook(value: unknown): RecordBook {
   return res;
 }
 export type Line = {
-  kind: "word" | "phrase" | "example" | "zh";
+  kind: "definition" | "word" | "phrase" | "example" | "zh";
   text: string;
   zh: string;
   key: string;
@@ -94,20 +102,33 @@ export type Line = {
   read: number;
 };
 export const keyFor = (id: string, en: string) => id + "|" + en;
+export function definition(e: Entry, index: number): Line {
+  return {
+    kind: "definition",
+    text: e.senses[index]?.en?.trim() || "",
+    zh: e.senses[index]?.zh || "",
+    key: keyFor(e.id, "#def" + index),
+    count: 1,
+    read: 0,
+  };
+}
 export function lines(e: Entry, s: Plan, quiz = false): Line[] {
   const zh = e.senses[0]?.zh || "";
   const word: Line = { kind: "word", text: e.w, key: e.id, zh, count: quiz ? s.quizWords : s.words, read: quiz ? 0 : s.reads };
   const meaning: Line = { kind: "zh", text: zh, key: e.id, zh: "", count: 1, read: 0 };
   const result: Line[] = [word];
+  const core = definition(e, 0);
+  if (!quiz && core.text) result.push(core);
   if (!quiz && zh && s.meaning !== "none") s.meaning === "before" ? result.unshift(meaning) : result.push(meaning);
   const count = quiz ? s.quizPhrases : s.phrases;
   if (count)
-    for (const c of e.col.slice(0, quiz ? 1 : s.limit)) {
+    for (const c of e.col.slice(0, quiz ? 1 : s.limit === 10 ? undefined : s.limit)) {
       const { en, zh } = splitPair(c);
       result.push({ kind: "phrase", text: en, key: keyFor(e.id, en), zh, count, read: quiz ? 0 : s.echoes });
     }
   const n = quiz ? s.quizExamples : s.examples;
-  if (n && e.ex[0]) result.push({ kind: "example", text: e.ex[0].en, key: keyFor(e.id, "#0"), zh: e.ex[0].zh, clip: "ex", count: n, read: 0 });
+  if (n && e.ex[0])
+    result.push({ kind: "example", text: e.ex[0].en, key: keyFor(e.id, "#0"), zh: e.ex[0].zh, clip: "ex", count: n, read: 0 });
   return result;
 }
 export function actions(line: Line, mode: Mode) {

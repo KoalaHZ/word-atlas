@@ -43,10 +43,10 @@ export function Settings({ close }: { close: () => void }) {
       {count("phrases", "词组播放")}
       {count("echoes", "词组跟读", 0)}
       {count("examples", "日常例句播放", 0)}
-      <p>例句按需跟读。录音仅用于本机当次练习，评分供参考。</p>
+      <p>单词后自动播放核心英文释义一遍。进阶例句可单独点读。例句按需跟读。录音仅用于本机当次练习，评分供参考。</p>
       <h3>随身听</h3>
       <label>
-        释义播放
+        中文释义播放
         <select value={s.meaning} onChange={(e) => configure({ meaning: e.target.value as Plan["meaning"] })}>
           <option value="none">仅英文</option>
           <option value="after">先英文，后中文</option>

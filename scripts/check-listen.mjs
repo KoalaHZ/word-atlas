@@ -83,19 +83,23 @@ try {
   assert(!events.some((c) => ["record", "permit"].includes(c[0])));
   const items = events.find((c) => c[0] === "queue")[1].items;
   assert.deepEqual(
-    items.slice(0, 3).map((x) => x.text),
-    ["acquisition", "proposed acquisition", "complete the acquisition"],
+    items.slice(0, 10).map((x) => x.count),
+    [3, 1, 2, 2, 2, 2, 2, 2, 2, 2],
   );
+  assert.equal(items[1].text, await p.innerText(".fo-primary .fo-definition span"));
   assert.deepEqual(
-    items.slice(0, 4).map((x) => x.count),
-    [3, 3, 3, 3],
+    items.slice(2, 9).map((x) => x.text),
+    await p.locator(".fo-phrase").allInnerTexts(),
   );
-  assert.ok(items[3].file.includes("atlas/audio/ex/"));
+  assert.ok(items[9].file.includes("atlas/audio/ex/"));
+  assert.equal(items[10].text, "liability");
   await button("跟读").click();
   await shot("wa-word");
   await button("开始跟读").click();
   await p.waitForFunction(() => window.calls.some((c) => c[0] === "record"));
-  await p.waitForFunction(() => /分/.test(document.querySelector(".fo-word .fo-feedback")?.innerText || ""), undefined, { timeout: 45000 });
+  await p.waitForFunction(() => /分/.test(document.querySelector(".fo-word .fo-feedback")?.innerText || ""), undefined, {
+    timeout: 45000,
+  });
   console.log("worker", await p.innerText(".fo-word"));
   await button("暂停").click();
   await button("纯听").click();
@@ -103,7 +107,7 @@ try {
   assert.equal(await p.locator(".fo-example").count(), 3);
   assert.deepEqual(await p.locator(".fo-examples em").allInnerTexts(), ["商务", "日常", "雅思"]);
   await button("播放 proposed acquisition").click();
-  await button("收藏词组").click();
+  await button("收藏词组").first().click();
   const old = await p.evaluate(() => window.calls.length);
   await button("整组播放搭配").click();
   await p.waitForFunction((start) => window.calls.slice(start).filter(([op]) => op === "speak").length >= 7, old);
@@ -135,7 +139,7 @@ try {
       }),
     );
   }
-  await button('下一词').click();
+  await button("下一词").click();
   assert.equal(await p.innerText(".folio h2"), "liability");
   await button("纯听").click();
   await button("返回").click();
@@ -196,7 +200,9 @@ try {
     );
   }
   assert.deepEqual(errors, []);
-  console.log("PASS listening queue, no mic, worker, contrast guard, bookmark, responsive layout and 3+3 after correct / incorrect");
+  console.log(
+    "PASS listening queue, no mic, worker, contrast guard, bookmark, responsive layout and 3+3 after correct / incorrect",
+  );
 } catch (e) {
   console.error((await p.innerText("body")).slice(-580));
   throw e;

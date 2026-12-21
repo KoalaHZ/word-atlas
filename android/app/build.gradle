@@ -12,7 +12,7 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         def preview = System.getenv("ATLAS_PREVIEW") == "1"
-        applicationId = preview ? "com.hz.wordatlas.listenlab3" : "com.hz.wordatlas"
+        applicationId = preview ? "com.hz.wordatlas.listenlab4" : "com.hz.wordatlas"
         manifestPlaceholders = [atlasTitle: preview ? "@string/preview_title" : "@string/app_name"]
         minSdkVersion rootProject.ext.minSdkVersion
         // An upgrade also requires a trusted signing certificate or supported rotation.

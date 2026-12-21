@@ -216,7 +216,7 @@ function WordSheet({ id }: { id: string | null }) {
   useEffect(() => {
     if (!id) return;
     const on = (e: KeyboardEvent) => {
-      if (["INPUT","SELECT"].includes((e.target as HTMLElement).tagName)||document.querySelector(".wa-settings")) return;
+      if (["INPUT","SELECT"].includes((e.target as HTMLElement).tagName)||document.querySelector(".wa-settings,.fo-dict")) return;
       if (e.key === "ArrowLeft") neighbor(-1);
       if (e.key === "ArrowRight") neighbor(1);
     };

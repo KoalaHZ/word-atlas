@@ -11,6 +11,7 @@ export const sources: Record<string, string> = {
   due: "到期复习",
   star: "收藏单词",
   saved: "收藏词组",
+  sentences: "收藏例句",
   weak: "薄弱发音",
   mistakes: "最近答错",
   recent: "近七天练过",
@@ -37,9 +38,9 @@ export function playlist(a: Atlas, p: Progress, s: Settings, source: string): It
   else if (source === "due") ids = plan.due;
   else if (source === "star") ids = p.bookmarks;
   else if (source === "mistakes") ids = p.mistakes;
-  else if (source === "saved" || source === "weak") {
+  else if (source === "saved" || source === "sentences" || source === "weak") {
     return Object.entries(book)
-      .filter(([, v]) => (source === "saved" ? v.saved : v.weak))
+      .filter(([key, v]) => (source === "weak" ? v.weak : v.saved && (source === "sentences") === key.includes("|#")))
       .map(([k]) => {
         const [id, line] = k.split("|");
         return { id, line };
@@ -65,10 +66,25 @@ export function allLines(e: Entry, s: Plan): Line[] {
   if (Object.hasOwn(work, e.id)) {
     const { en, zh } = splitPair(work[e.id as keyof typeof work]);
     const i = main.findIndex((l) => l.kind === "example");
-    main.splice(i < 0 ? main.length : i, 0, { kind: "example", key: keyFor(e.id, "#work"), text: en, zh, count: s.examples || 1, read: 0 });
+    main.splice(i < 0 ? main.length : i, 0, {
+      kind: "example",
+      key: keyFor(e.id, "#work"),
+      text: en,
+      zh,
+      count: s.examples || 1,
+      read: 0,
+    });
   }
   if (e.ex[1])
-    main.push({ kind: "example", text: e.ex[1].en, zh: e.ex[1].zh, key: keyFor(e.id, "#1"), clip: "ex2", count: s.examples || 1, read: 0 });
+    main.push({
+      kind: "example",
+      text: e.ex[1].en,
+      zh: e.ex[1].zh,
+      key: keyFor(e.id, "#1"),
+      clip: "ex2",
+      count: s.examples || 1,
+      read: 0,
+    });
   return main;
 }
 export function sequence(e: Entry, s: Plan, line?: string) {

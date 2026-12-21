@@ -3,17 +3,17 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 umask 077
-app=com.hz.wordatlas.listenlab3
+app=com.hz.wordatlas.listenlab4
 root=$PWD
-apk="$root/WordAtlas-1.1.0-listen3.apk"
+apk="$root/WordAtlas-1.1.0-listen4.apk"
 candidate="$root/android/app/build/outputs/apk/release/app-release-unsigned.apk"
 export PATH="$ANDROID_HOME/build-tools/36.0.0:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 work="$(mktemp -d "$RUNNER_TEMP/word-atlas.XXXXXXXX")"
 cd "$work"
 aapt dump badging "$candidate" > identity
-grep -F "package: name='$app' versionCode='13' versionName='1.1.0-listen3'" identity
+grep -F "package: name='$app' versionCode='14' versionName='1.1.0-listen4'" identity
 grep -Fx "native-code: 'arm64-v8a'" identity
-grep -F '词光 · 听读 3' identity | head -1 || true
+grep -F '词光 · 听读 4' identity | head -1 || true
 python3 - "$candidate" <<'PY'
 import sys,zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
@@ -50,7 +50,7 @@ aapt2 link -I "$jar" --manifest AndroidManifest.xml -o base.apk
 zip -q -0 base.apk classes.dex
 zipalign -f 4 base.apk test.apk
 export PREVIEW_PASS="$(openssl rand -hex 24)"
-keytool -genkeypair -keystore listen.p12 -storetype PKCS12 -storepass:env PREVIEW_PASS -keyalg RSA -keysize 3072 -validity 3650 -alias preview -dname "CN=Word Atlas Listen Lab 3 Preview"
+keytool -genkeypair -keystore listen.p12 -storetype PKCS12 -storepass:env PREVIEW_PASS -keyalg RSA -keysize 3072 -validity 3650 -alias preview -dname "CN=Word Atlas Listen Lab 4 Preview"
 sign() {
   apksigner sign --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --ks listen.p12 --ks-pass env:PREVIEW_PASS --out "$2" "$1"
 }
@@ -71,4 +71,4 @@ timeout 280 adb shell am instrument -w test.listen/.CheckListen | tee result.log
 grep -q 'result=LISTEN_OK' result.log
 echo 'PASS Android 16 preview, local word and phrase playback with no mic permission'
 cd "$root"
-sha256sum WordAtlas-1.1.0-listen3.apk | tee WordAtlas-1.1.0-listen3.apk.sha256
+sha256sum WordAtlas-1.1.0-listen4.apk | tee WordAtlas-1.1.0-listen4.apk.sha256

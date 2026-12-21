@@ -47,7 +47,7 @@ public class CheckListen extends Instrumentation {
         Bundle status=new Bundle();
         try {
             String id=getTargetContext().getPackageName();
-            if(!id.equals("com.hz.wordatlas.listenlab3"))throw new Exception("Wrong package");
+            if(!id.equals("com.hz.wordatlas.listenlab4"))throw new Exception("Wrong package");
             Activity a=startActivitySync(new Intent().setClassName(id,"com.hz.wordatlas.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             until(a,"!!document.querySelector('.wa-launch')");
             js(a,"localStorage.setItem('word-atlas:settings', JSON.stringify({onboarded:true,splash:false,ambience:'off',study:{gap:300}}));location.hash='/study?id=library';location.reload()");
@@ -55,8 +55,9 @@ public class CheckListen extends Instrumentation {
             until(a,"document.querySelector('.folio h2').innerText==='library' && document.querySelectorAll('.fo-phrases .fo-line').length===4 && document.querySelectorAll('.fo-examples .fo-line').length===2");
             js(a,"document.querySelector('.wa-transport .solid').click()");
             until(a,"document.querySelector('.wa-dock').innerText.includes('单词 · 2/3')");
+            until(a,"!!document.querySelector('.fo-definition[data-active=true]')");
             until(a,"!!document.querySelector('.fo-phrases [data-active=true] .fo-phrase')");
-            until(a,"document.querySelector('.wa-dock').innerText.includes('词组 · 2/3')");
+            until(a,"document.querySelector('.wa-dock').innerText.includes('词组 · 2/2')");
             js(a,"document.querySelector('.wa-transport .solid').click()");
             Thread.sleep(600);
             // Exercise the actual group button too, including a second synthesis.
