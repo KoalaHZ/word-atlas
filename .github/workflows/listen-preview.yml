@@ -1,11 +1,11 @@
 name: Word Atlas listening preview
 on:
   push:
-    branches: [codex/word-atlas-listen-3]
+    branches: [codex/word-atlas-listen-4]
     paths: ['.github/workflows/listen-preview.yml']
 permissions:
   contents: read
-concurrency: word-atlas-listen-3
+concurrency: word-atlas-listen-4
 jobs:
   preview:
     if: github.repository == 'KoalaHZ/word-atlas' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
@@ -13,8 +13,8 @@ jobs:
     timeout-minutes: 42
     env:
       ATLAS_PREVIEW: '1'
-      APP_VERSION_NAME: '1.1.0-listen3'
-      APP_VERSION_CODE: '13'
+      APP_VERSION_NAME: '1.1.0-listen4'
+      APP_VERSION_CODE: '14'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -65,7 +65,7 @@ jobs:
                       p.write_text(s.replace('mavenCentral()', "maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }"))
           PY
           bash gradlew :app:assembleRelease --no-daemon
-      - name: Verify the signed APK, offline playlist and phrase group controls on Android 16
+      - name: Verify the signed APK, offline definition, playlist and phrase controls on Android 16
         run: |
           set -euo pipefail
           sudo setfacl -m u:"$(id -un)":rw /dev/kvm
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: listen-preview
-          path: WordAtlas-1.1.0-listen3.apk*
+          path: WordAtlas-1.1.0-listen4.apk*
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -93,23 +93,23 @@ jobs:
           GH_REPO: KoalaHZ/word-atlas
         run: |
           set -euo pipefail
-          file=WordAtlas-1.1.0-listen3.apk
+          file=WordAtlas-1.1.0-listen4.apk
           sha256sum -c "$file.sha256"
           stat -c 'Signed size: %s' "$file"
           cat > notes.md <<'NOTES'
-          词光 · 听读 3（1.1.0-listen3），适用于 ARM64 安卓手机。请下载 APK。
+          词光 · 听读 4（1.1.0-listen4），适用于 ARM64 安卓手机。请下载 APK。
 
-          - 与原版词光和前两次听读试用版并存，使用独立的一次性测试签名。请保留原版和备份。各版记录独立，后续换包前请先导出进度。
-          - 今日学习、图鉴和随身听共用插画词卡。搭配和例句纵向排列，点整行试听或整组播放，右侧麦克风可单独跟读。底部固定连播和切词。
-          - 16 个商务词新增工作例句。练习页可直接进入词组库、薄弱发音、错题复习及商务精选。
-          - 首页进入随身听。支持纯听、跟读、自由练习。词组位于单词之后，例句默认只播放，按需评分。
+          - 使用独立的一次性测试签名，与原版和听读 3 并存。请保留旧版。在旧版「我的」导出备份，再在本版「我的」导入。导入会替换本版记录，不包含未完成的学习轮次和录音。
+          - 中英文释义按词义配对。轻点英文释义、搭配或例句播放，长按英文单词并松手查词，按住滑动可改选。离线词库覆盖有限，词形匹配仅供参考。
+          - 默认连播为单词 3 遍、核心英文释义 1 遍、全部常用搭配各 2 遍、日常例句 2 遍。进阶例句保留手动点读。单独的整组播放可播放该组所有内容。
+          - 词卡底部增加上一词。搭配和例句可单独收藏，在随身听列表中可分别找到。录音需主动跟读。
           - 默认每题提交后播放正确单词三遍、例句三遍。可调整次数、跳过或重听。
           - 本地发音评分仅供参考，录音仅在本次练习中使用，中文朗读需本机离线中文语音。
           - 词库及插画沿用原词光项目，授权信息见 CONTENT_LICENSE.md。Pronunciada、ZIPA 等授权和署名见 APK 内置的 pronunciation/NOTICE 与 LICENSE。
           NOTES
-          gh release create listen-1.1.0-lab3 "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title '词光 · 听读版 1.1.0 试用版 3' --notes-file notes.md
+          gh release create listen-1.1.0-lab4 "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title '词光 · 听读版 1.1.0 试用版 4' --notes-file notes.md
           mkdir verify
-          url="https://github.com/KoalaHZ/word-atlas/releases/download/listen-1.1.0-lab3/$file"
+          url="https://github.com/KoalaHZ/word-atlas/releases/download/listen-1.1.0-lab4/$file"
           curl -fsSL --retry 5 --retry-all-errors "$url" -o "verify/$file"
           (cd verify && sha256sum -c "../$file.sha256")
           sha256sum "$file"
