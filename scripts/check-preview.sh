@@ -32,6 +32,7 @@ trap 'kill "$pid" 2>/dev/null || true; rm -f "$work/listen.p12"' EXIT
 diagnose() {
     tail -10 emulator.log || true
     adb logcat -b crash -d | tail -70 || true
+    adb logcat -d -s libc:F DEBUG:F ndk_translation:E AtlasAudio:W | tail -70 || true
     adb logcat -d -s AndroidRuntime:E Capacitor/Console:E lmkd:I ActivityManager:I | tail -40 || true
     adb shell dumpsys activity exit-info "$app" | head -36 || true
 }

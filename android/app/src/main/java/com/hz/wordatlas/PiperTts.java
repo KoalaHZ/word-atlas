@@ -19,6 +19,7 @@ import android.util.LruCache;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Offline read-aloud bundled in the APK (sherpa-onnx with Piper voices: en_US lessac,
@@ -48,8 +49,9 @@ public class PiperTts {
             return value.getSamples().length * Float.BYTES;
         }
     };
-    private volatile AudioTrack track;
-    private volatile int generation;
+    // The player thread owns every AudioTrack call, including stop and release.
+    // Other threads only invalidate the current request.
+    private final AtomicInteger generation = new AtomicInteger();
 
     public PiperTts(Context ctx) {
         this.ctx = ctx.getApplicationContext();
@@ -115,7 +117,8 @@ public class PiperTts {
         vits.setDataDir(espeakDir());
         OfflineTtsModelConfig model = new OfflineTtsModelConfig();
         model.setVits(vits);
-        model.setNumThreads(2);
+        // Keep model work on the synthesis worker, including cold initialization.
+        model.setNumThreads(1);
         model.setDebug(false);
         OfflineTtsConfig config = new OfflineTtsConfig();
         config.setModel(model);
@@ -131,11 +134,10 @@ public class PiperTts {
 
     /** Speak text in the given accent ("us" or "uk"); a newer call cancels an older one. */
     public void speak(String text, float rate, String accent, Done done) {
-        final int mine = ++generation;
-        stop(false);
+        final int mine = generation.incrementAndGet();
         worker.execute(() -> {
             try {
-                if (mine != generation) {
+                if (mine != generation.get()) {
                     done.finished(true);
                     return;
                 }
@@ -146,24 +148,25 @@ public class PiperTts {
                     a = voice(accent).generate(text, 0, speed);
                     cache.put(key, a);
                 }
-                if (mine != generation) {
+                if (mine != generation.get()) {
                     done.finished(true);
                     return;
                 }
                 play(a.getSamples(), a.getSampleRate(), mine, done);
             } catch (Throwable t) {
-                done.finished(false);
+                done.finished(mine != generation.get());
             }
         });
     }
 
     private void play(float[] samples, int rate, int mine, Done done) {
         player.execute(() -> {
-            if (mine != generation) {
+            if (mine != generation.get()) {
                 done.finished(true);
                 return;
             }
             AudioTrack t = null;
+            boolean completed = false;
             try {
                 t = new AudioTrack.Builder()
                     .setAudioAttributes(
@@ -182,41 +185,35 @@ public class PiperTts {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .setBufferSizeInBytes(Math.max(4, samples.length * 4))
                     .build();
-                t.write(samples, 0, samples.length, AudioTrack.WRITE_BLOCKING);
-                track = t;
-                t.play();
-                long deadline = System.currentTimeMillis() + (long) (samples.length * 1000.0 / rate) + 1500;
-                while (track == t && t.getPlaybackHeadPosition() < samples.length && System.currentTimeMillis() < deadline) {
-                    Thread.sleep(25);
+                if (t.write(samples, 0, samples.length, AudioTrack.WRITE_BLOCKING) != samples.length)
+                    throw new IllegalStateException("Short PCM write");
+                if (mine == generation.get()) {
+                    t.play();
+                    long deadline = android.os.SystemClock.elapsedRealtime() + (long) (samples.length * 1000.0 / rate) + 1500;
+                    while (mine == generation.get() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                        if (t.getPlaybackHeadPosition() >= samples.length) {
+                            completed = true;
+                            break;
+                        }
+                        Thread.sleep(15);
+                    }
                 }
-                done.finished(true);
-            } catch (Throwable e) {
-                done.finished(false);
+            } catch (Exception e) {
+                android.util.Log.w("AtlasAudio", "Offline playback interrupted", e);
             } finally {
                 if (t != null) {
                     try {
                         t.stop();
-                    } catch (Throwable ignored) {}
+                    } catch (IllegalStateException ignored) {}
                     t.release();
                 }
-                if (track == t) track = null;
             }
+            // Do not signal completion until native playback resources are closed.
+            done.finished(completed || mine != generation.get());
         });
     }
 
     public void stop() {
-        stop(true);
-    }
-
-    private void stop(boolean bump) {
-        if (bump) generation++;
-        AudioTrack t = track;
-        track = null;
-        if (t != null) {
-            try {
-                t.pause();
-                t.flush();
-            } catch (Throwable ignored) {}
-        }
+        generation.incrementAndGet();
     }
 }
